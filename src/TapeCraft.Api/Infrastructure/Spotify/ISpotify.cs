@@ -4,7 +4,7 @@ namespace TapeCraft.Api.Infrastructure.Spotify;
 
 /// <summary>
 /// The calls tape-craft makes to Spotify: the Accounts service for sign-in and the Web API for the profile.
-/// Methods throw when Spotify refuses or cannot be reached.
+/// Methods throw <see cref="SpotifyException"/> when Spotify refuses or cannot be reached.
 /// </summary>
 public interface ISpotify
 {

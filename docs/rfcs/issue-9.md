@@ -35,7 +35,7 @@ Follows the recorded decision, [ADR 0001](../adr/0001-stack-and-architecture.md)
 
 **Old sessions.** The session cookie holds the listener's ID and is valid for 14 days, so removing it from one browser is not enough. `OnValidatePrincipal` looks the ID up on every request under `/api` that carries a session (one indexed query; the app expects under 1 request per second). A missing listener, or a session without a readable ID, is rejected and the cookie deleted. Signing in again creates a new user with a new ID, so old cookies never come back to life.
 
-Outside `/api` the request is anonymous and the cookie is left alone, so the health check and signing in do not depend on the lookup. A future route for signed-in listeners belongs under `/api`; anywhere else it would answer 401. If the database cannot be reached, an API request fails with 500 and the cookie is kept: no request is served on an unchecked session, and a database outage signs nobody out. The page then says it cannot check the sign-in, instead of offering to sign in.
+Outside `/api` the request is anonymous and the cookie is left alone (its sliding renewal is switched off there too, because the cookie handler plans it before it validates), so the health check and signing in do not depend on the lookup. A future route for signed-in listeners belongs under `/api`; anywhere else it would answer 401. If the database cannot be reached, an API request fails with 500 and the cookie is kept: no request is served on an unchecked session, and a database outage signs nobody out. The page then says it cannot check the sign-in, instead of offering to sign in.
 
 **Cross-site requests.** The route accepts only `DELETE`. The cookie is SameSite=Lax, and the app allows no cross-origin requests, so a browser neither sends the cookie from another site nor lets another origin send `DELETE`. No antiforgery token is added.
 
@@ -47,6 +47,8 @@ Outside `/api` the request is anonymous and the cookie is left alone, so the hea
 | 401 | Signed out, with a note that the session had already ended |
 | 500 (deletion or session check failed) | Still signed in, "Nothing was deleted. Please try again." |
 | no answer, or any other status | Still signed in, a message that the result is unknown and to reload to check |
+
+**App name.** During this run the maintainer asked for the app's name to be written "TapeCraft". The page, web manifest, offline page, README and the code comments in files near this change say so. Technical identifiers keep `tape-craft` or `tapecraft`: the Data Protection application name in particular must not change, or stored tokens become unreadable. A comment in `ISpotify.cs` is left to avoid a conflict with #8, and earlier ADR and RFC texts stay as written. The rule is recorded in `.sentinel/learnings/`.
 
 ## API changes
 

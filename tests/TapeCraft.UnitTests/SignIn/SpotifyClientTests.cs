@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging.Abstractions;
 using TapeCraft.Api;
 using TapeCraft.Api.Infrastructure.Spotify;
-using TapeCraft.Domain;
 
 namespace TapeCraft.UnitTests.SignIn;
 

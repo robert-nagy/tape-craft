@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using TapeCraft.Domain;
+using TapeCraft.Api.Infrastructure.Spotify;
 
 namespace TapeCraft.Api.Web;
 

@@ -1,6 +1,6 @@
 using System.Net;
 using Microsoft.AspNetCore.WebUtilities;
-using TapeCraft.Domain;
+using TapeCraft.Api.Infrastructure.Spotify;
 using static TapeCraft.UnitTests.SpotifyApi.FakeSpotifyHttp;
 
 namespace TapeCraft.UnitTests.SpotifyApi;
@@ -265,16 +265,5 @@ public sealed class TokenRefreshTests
         _spotify.Http.Answer(Json(body));
 
         await Assert.ThrowsAsync<SpotifyException>(() => Get());
-    }
-
-    [Fact]
-    public async Task Reads_a_page_with_its_items_and_total()
-    {
-        _spotify.Http.Answer(Json("""{"items":[{"name":"A"},{"name":"B"}],"total":120,"next":"x"}"""));
-
-        var page = await _spotify.Api().GetAsync<SpotifyPage<Track>>(_spotify.Ada, "v1/me/tracks", Cancel);
-
-        Assert.Equal(120, page.Total);
-        Assert.Equal([new("A"), new("B")], page.Items);
     }
 }

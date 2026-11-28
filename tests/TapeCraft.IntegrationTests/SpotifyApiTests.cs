@@ -192,6 +192,34 @@ public sealed class SpotifyApiTests : IAsyncLifetime
         Assert.Empty(await RawTokens(ada));
     }
 
+    [Fact]
+    public async Task A_sign_in_wins_when_the_tokens_are_deleted_while_it_saves()
+    {
+        var ada = await SignIn("ada", OldGrant);
+
+        await InApp(async services =>
+        {
+            await using var deleter = await Connect();
+            await using var transaction = await deleter.BeginTransactionAsync(Cancel);
+            // Stands in for a refresh answered with invalid_grant: the sign-in still reads the row, then its update waits.
+            await using (var delete = new NpgsqlCommand($"DELETE FROM tokens WHERE user_id = '{ada}'", deleter, transaction))
+                await delete.ExecuteNonQueryAsync(Cancel);
+
+            var signIn = services.GetRequiredService<ISignInStore>().SaveSignInAsync(
+                new SpotifyProfile("ada", "Ada"), new SpotifyGrant("BQD-again", "AQD-again", 3600), DateTimeOffset.UtcNow, Cancel);
+            await Task.Delay(500, Cancel);
+            Assert.False(signIn.IsCompleted);
+            await transaction.CommitAsync(Cancel);
+
+            Assert.Equal(ada, (await signIn).Id);
+            var token = await services.GetRequiredService<ISpotifyTokenStore>().FindAsync(ada, Cancel);
+            Assert.Equal("AQD-again", token!.RefreshToken);
+            return true;
+        });
+
+        Assert.Equal(["Ada"], await Raw("SELECT display_name FROM users"));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -229,9 +257,8 @@ public sealed class SpotifyApiTests : IAsyncLifetime
     {
         var api = services.GetRequiredService<ISpotifyWebApi>();
         var saved = int.Parse(Assert.Single(await Raw("SELECT next_offset FROM stand_in_sync")));
-        await PagedRead.FromAsync<Track>(
-            saved,
-            (offset, cancel) => api.GetAsync<SpotifyPage<Track>>(userId, $"v1/me/tracks?limit=50&offset={offset}", cancel),
+        await api.ReadPagesAsync<Track>(
+            userId, "v1/me/tracks", saved, pageSize: 50,
             async (tracks, next, cancel) =>
             {
                 await using var connection = await Connect();

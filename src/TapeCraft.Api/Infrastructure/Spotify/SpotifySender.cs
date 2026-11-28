@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Net;
-using TapeCraft.Domain;
 
 namespace TapeCraft.Api.Infrastructure.Spotify;
 
@@ -37,10 +36,14 @@ public sealed class SpotifySender(TimeProvider time, ILogger<SpotifySender> log,
     /// <param name="createRequest">A new request for every attempt, always to the same host.</param>
     /// <param name="what">Names the request in messages, such as "token refresh".</param>
     /// <param name="repeatOnServerError">False when sending the request twice could do harm.</param>
+    /// <param name="finishAttempts">
+    /// True when an answer must not be lost: the caller can then give up between attempts, but not during one.
+    /// </param>
     /// <exception cref="SpotifyRateLimitedException">The rate limit is too long, or returned too often.</exception>
     /// <exception cref="SpotifyException">Server errors persisted, or Spotify could not be reached.</exception>
     public async Task<HttpResponseMessage> SendAsync(
-        HttpClient http, Func<HttpRequestMessage> createRequest, string what, bool repeatOnServerError, CancellationToken cancellationToken)
+        HttpClient http, Func<HttpRequestMessage> createRequest, string what, bool repeatOnServerError, CancellationToken cancellationToken,
+        bool finishAttempts = false)
     {
         var rateLimits = 0;
         var serverErrors = 0;
@@ -50,7 +53,7 @@ public sealed class SpotifySender(TimeProvider time, ILogger<SpotifySender> log,
             var host = request.RequestUri!.Host;
             await WaitForRateLimitAsync(host, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            var response = await SendOnceAsync(http, request, what, cancellationToken);
+            var response = await SendOnceAsync(http, request, what, finishAttempts ? CancellationToken.None : cancellationToken);
             var status = (int)response.StatusCode;
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {

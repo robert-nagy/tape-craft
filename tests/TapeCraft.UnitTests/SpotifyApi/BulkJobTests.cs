@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.WebUtilities;
-using TapeCraft.Domain;
+using TapeCraft.Api.Infrastructure.Spotify;
 using static TapeCraft.UnitTests.SpotifyApi.FakeSpotifyHttp;
 
 namespace TapeCraft.UnitTests.SpotifyApi;
@@ -28,20 +28,15 @@ public sealed class BulkJobTests
         return Json(JsonSerializer.Serialize(new { items, total = Total }, JsonSerializerOptions.Web));
     };
 
-    private Task Sync()
-    {
-        var api = _spotify.Api();
-        return PagedRead.FromAsync<Track>(
-            _savedOffset,
-            (offset, cancel) => api.GetAsync<SpotifyPage<Track>>(_spotify.Ada, $"v1/me/tracks?limit=50&offset={offset}", cancel),
-            (tracks, next, _) =>
-            {
-                _stored.AddRange(tracks.Select(track => track.Number));
-                _savedOffset = next;
-                return Task.CompletedTask;
-            },
-            Cancel);
-    }
+    private Task Sync() => _spotify.Api().ReadPagesAsync<Track>(
+        _spotify.Ada, "v1/me/tracks", _savedOffset, pageSize: 50,
+        (tracks, next, _) =>
+        {
+            _stored.AddRange(tracks.Select(track => track.Number));
+            _savedOffset = next;
+            return Task.CompletedTask;
+        },
+        Cancel);
 
     [Fact]
     public async Task AC5_a_sync_that_stopped_after_500_of_2000_tracks_continues_from_track_501()

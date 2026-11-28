@@ -1,5 +1,4 @@
 using System.Text.Json;
-using TapeCraft.Domain;
 
 namespace TapeCraft.Api.Infrastructure.Spotify;
 

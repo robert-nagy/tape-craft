@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using TapeCraft.Api.Infrastructure.Persistence;
-using TapeCraft.Domain;
 
 namespace TapeCraft.Api.Infrastructure.Spotify;
 
@@ -31,8 +30,9 @@ public sealed class SpotifyTokenRefresher(
             // Another call or a new sign-in has replaced the token already.
             if (stored.AccessToken != rejectedAccessToken) return stored.AccessToken;
 
-            // From here on the caller cannot cancel: a new refresh token that is not saved is lost.
-            var grant = await spotify.RefreshAsync(stored.RefreshToken, CancellationToken.None);
+            // The caller can still give up between attempts. Once Spotify answers, the result is saved whatever
+            // the caller does: a new refresh token that is not saved is lost.
+            var grant = await spotify.RefreshAsync(stored.RefreshToken, cancellationToken);
             var current = grant is null
                 ? await tokens.DeleteAsync(userId, stored.RefreshToken, CancellationToken.None)
                 : await tokens.ReplaceAsync(userId, stored.RefreshToken, grant, time.GetUtcNow(), CancellationToken.None);

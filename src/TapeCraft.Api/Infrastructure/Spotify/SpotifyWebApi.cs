@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
+using Microsoft.AspNetCore.WebUtilities;
 using TapeCraft.Api.Infrastructure.Persistence;
-using TapeCraft.Domain;
 
 namespace TapeCraft.Api.Infrastructure.Spotify;
 
@@ -32,6 +32,33 @@ public sealed class SpotifyWebApi(HttpClient http, SpotifySender sender, Spotify
         }
     }
 
+    public async Task ReadPagesAsync<T>(
+        Guid userId, string path, int startOffset, int pageSize,
+        Func<IReadOnlyList<T>, int, CancellationToken, Task> storePage, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(startOffset);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pageSize);
+        var offset = startOffset;
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var address = QueryHelpers.AddQueryString(path, new Dictionary<string, string?> { ["limit"] = $"{pageSize}", ["offset"] = $"{offset}" });
+            var page = await GetAsync<Page<T>>(userId, address, cancellationToken);
+            // A missing total would read as 0 and end the read after one page.
+            if (page is not { Items: { } items, Total: { } total and >= 0 })
+                throw new SpotifyException($"Spotify returned an incomplete page at {offset}");
+            if (items.Count == 0)
+            {
+                // Ending here with items left would pass off a partial read as a complete one.
+                if (offset < total) throw new SpotifyException($"Spotify returned an empty page at {offset} of {total}");
+                return;
+            }
+            offset += items.Count;
+            await storePage(items, offset, cancellationToken);
+            if (offset >= total) return;
+        }
+    }
+
     /// <summary>The address <paramref name="path"/> names. The access token goes to the Web API and nowhere else.</summary>
     private static Uri Address(string path)
     {
@@ -46,4 +73,6 @@ public sealed class SpotifyWebApi(HttpClient http, SpotifySender sender, Spotify
             http,
             () => new HttpRequestMessage(HttpMethod.Get, address) { Headers = { Authorization = new AuthenticationHeaderValue("Bearer", accessToken) } },
             What, repeatOnServerError: true, cancellationToken);
+
+    private sealed record Page<T>(IReadOnlyList<T>? Items, int? Total);
 }

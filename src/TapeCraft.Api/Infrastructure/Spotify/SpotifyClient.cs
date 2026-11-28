@@ -51,7 +51,8 @@ public sealed class SpotifyClient(HttpClient http, SignInConfig config, SpotifyS
 
     /// <summary>
     /// New tokens for a refresh token, or null when Spotify no longer accepts it (<c>invalid_grant</c>). Spotify may
-    /// return a new refresh token; when it does not, the grant holds the one that was used.
+    /// return a new refresh token; when it does not, the grant holds the one that was used. Cancelling stops the
+    /// waits between attempts, never an attempt in progress, whose answer may be the only copy of a new token.
     /// </summary>
     public async Task<SpotifyGrant?> RefreshAsync(string refreshToken, CancellationToken cancellationToken)
     {
@@ -63,11 +64,11 @@ public sealed class SpotifyClient(HttpClient http, SignInConfig config, SpotifyS
                 ["refresh_token"] = refreshToken,
                 ["client_id"] = config.ClientId,
             },
-            what, repeatOnServerError: true, cancellationToken);
+            what, repeatOnServerError: true, cancellationToken, finishAttempts: true);
         if (response.StatusCode == HttpStatusCode.BadRequest
-            && await SpotifyAnswer.ErrorCodeAsync(response, cancellationToken) == "invalid_grant")
+            && await SpotifyAnswer.ErrorCodeAsync(response, CancellationToken.None) == "invalid_grant")
             return null;
-        var answer = await SpotifyAnswer.ReadAsync<TokenAnswer>(response, what, cancellationToken);
+        var answer = await SpotifyAnswer.ReadAsync<TokenAnswer>(response, what, CancellationToken.None);
         if (string.IsNullOrEmpty(answer.AccessToken) || answer.ExpiresIn <= 0)
             throw new SpotifyException("Spotify's token answer is incomplete");
         return new SpotifyGrant(
@@ -90,11 +91,12 @@ public sealed class SpotifyClient(HttpClient http, SignInConfig config, SpotifyS
     }
 
     private Task<HttpResponseMessage> PostTokenAsync(
-        Dictionary<string, string> form, string what, bool repeatOnServerError, CancellationToken cancellationToken) =>
+        Dictionary<string, string> form, string what, bool repeatOnServerError, CancellationToken cancellationToken,
+        bool finishAttempts = false) =>
         sender.SendAsync(
             http,
             () => new HttpRequestMessage(HttpMethod.Post, new Uri(AccountsBase, "api/token")) { Content = new FormUrlEncodedContent(form) },
-            what, repeatOnServerError, cancellationToken);
+            what, repeatOnServerError, cancellationToken, finishAttempts);
 
     private sealed record TokenAnswer(
         [property: JsonPropertyName("access_token")] string? AccessToken,

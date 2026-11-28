@@ -1,7 +1,6 @@
 using System.Net.Http.Headers;
 using Microsoft.Extensions.Logging.Abstractions;
 using TapeCraft.Api.Infrastructure.Spotify;
-using TapeCraft.Domain;
 using static TapeCraft.UnitTests.SpotifyApi.FakeSpotifyHttp;
 
 namespace TapeCraft.UnitTests.SpotifyApi;
@@ -125,6 +124,26 @@ public sealed class RetryTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call.WaitAsync(Seconds(5), Cancel));
         Assert.Single(_spotify.Http.Requests);
+    }
+
+    [Theory]
+    [InlineData(429)]
+    [InlineData(503)]
+    public async Task A_caller_can_give_up_while_a_refresh_waits_between_attempts(int status)
+    {
+        // Nothing has been granted yet, so nothing is lost, and the next call is free to refresh.
+        _spotify.Http.Answer(Expired(), status == 429 ? TooMany(7) : Status(status), Expired(), NewTokens(), Song());
+        using var caller = new CancellationTokenSource();
+
+        var call = Get(caller.Token);
+        await _spotify.Time.NextWait();
+        await caller.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call.WaitAsync(Seconds(5), Cancel));
+        Assert.Equal(2, _spotify.Http.Requests.Count);
+        Assert.Equal("AQD-old", _spotify.Tokens.Row(_spotify.Ada)!.RefreshToken);
+        await _spotify.Run(Get());
+        Assert.Equal("AQD-new", _spotify.Tokens.Row(_spotify.Ada)!.RefreshToken);
     }
 
     [Theory]

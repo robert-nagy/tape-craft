@@ -7,6 +7,21 @@ public sealed class EfSignInStore(TapeCraftDbContext db) : ISignInStore
 {
     public async Task<User> SaveSignInAsync(SpotifyProfile profile, SpotifyGrant grant, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        try
+        {
+            return await SaveOnceAsync(profile, grant, now, cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // A row was deleted after it was read, such as tokens Spotify refused to refresh. Start again from
+            // what is stored now: the sign-in is newer than whatever removed it.
+            db.ChangeTracker.Clear();
+            return await SaveOnceAsync(profile, grant, now, cancellationToken);
+        }
+    }
+
+    private async Task<User> SaveOnceAsync(SpotifyProfile profile, SpotifyGrant grant, DateTimeOffset now, CancellationToken cancellationToken)
+    {
         var user = await db.Users.SingleOrDefaultAsync(u => u.SpotifyUserId == profile.Id, cancellationToken);
         if (user is null)
         {

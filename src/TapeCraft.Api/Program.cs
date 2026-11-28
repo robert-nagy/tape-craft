@@ -59,6 +59,7 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseSpotifySignInRequired();
 app.MapHealthEndpoint();
 app.MapSignInEndpoints();
 await app.RunAsync();

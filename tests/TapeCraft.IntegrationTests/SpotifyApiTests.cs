@@ -220,6 +220,37 @@ public sealed class SpotifyApiTests : IAsyncLifetime
         Assert.Equal(["Ada"], await Raw("SELECT display_name FROM users"));
     }
 
+    [Fact]
+    public async Task A_sign_in_wins_when_the_listener_is_deleted_while_it_saves_their_first_tokens()
+    {
+        var ada = await SignIn("ada", OldGrant);
+        await Raw($"DELETE FROM tokens WHERE user_id = '{ada}'");
+
+        await InApp(async services =>
+        {
+            await using var deleter = await Connect();
+            await using var transaction = await deleter.BeginTransactionAsync(Cancel);
+            // Stands in for "delete my data" (#9): the sign-in still reads the listener, then its insert waits.
+            await using (var delete = new NpgsqlCommand($"DELETE FROM users WHERE id = '{ada}'", deleter, transaction))
+                await delete.ExecuteNonQueryAsync(Cancel);
+
+            // The same profile as stored, so that the sign-in only adds tokens.
+            var signIn = services.GetRequiredService<ISignInStore>().SaveSignInAsync(
+                new SpotifyProfile("ada", null), new SpotifyGrant("BQD-again", "AQD-again", 3600), DateTimeOffset.UtcNow, Cancel);
+            await Task.Delay(500, Cancel);
+            Assert.False(signIn.IsCompleted);
+            await transaction.CommitAsync(Cancel);
+
+            var registered = (await signIn).Id;
+            Assert.NotEqual(ada, registered);
+            var token = await services.GetRequiredService<ISpotifyTokenStore>().FindAsync(registered, Cancel);
+            Assert.Equal("AQD-again", token!.RefreshToken);
+            return true;
+        });
+
+        Assert.Equal(["1|1"], await Raw("SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM tokens)"));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

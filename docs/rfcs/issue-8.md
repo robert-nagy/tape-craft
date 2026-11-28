@@ -52,7 +52,7 @@ Because the old refresh token can stop working, two refreshes must not race:
 - A caller can give up while the refresh waits between attempts. It cannot cancel an attempt in progress or the saving of the result, so a rotated token is not lost between Spotify's answer and the database.
 - The store replaces or deletes the row only if it still holds the refresh token that was used, checked under a row lock (`SELECT … FOR UPDATE`). A sign-in in between wins; tokens deleted in between (such as by #9) are never written again.
 - The store uses its own `DbContext`, so saving tokens never saves a caller's unfinished changes.
-- A sign-in that read the row just before it was deleted saves again, so the sign-in does not fail.
+- A sign-in that read the token or user row just before it was deleted saves again, so the sign-in does not fail.
 
 On `invalid_grant` the tokens are deleted and `SpotifySignInRequiredException` is thrown. Any other refusal keeps them.
 
@@ -98,7 +98,7 @@ None. No migration: the client updates and deletes rows of the existing `tokens`
 ## Test plan
 
 - Unit (`npm test`), with Spotify faked at the HTTP boundary, a fake clock and an in-memory token store: AC-1 refresh and one retry, the refresh request, a second 401, concurrent calls refreshing once; AC-2 `invalid_grant` deletes the tokens, other errors keep them, and through the real app the 401 ends the session; AC-3 no request before `Retry-After` has passed, shared between calls, date form, missing header, too long and too many; AC-4 three attempts, the backoff bounds and cap, recovery, no repeat of the code exchange; AC-5 a stand-in bulk job over 2000 tracks that stops after 500 and resumes at offset 500; refusal of other hosts; no token in any message.
-- Integration (`npm run test:integration`, PostgreSQL in Docker): a sign-in succeeds when its token row is deleted while it saves; a refresh stores the new tokens encrypted; `invalid_grant` removes the row and leaves other listeners alone; the store leaves tokens alone that changed meanwhile, and writes nothing for deleted ones; the lock holds against a concurrent update; AC-5 with the stand-in job's items and offset in the database across two app instances.
+- Integration (`npm run test:integration`, PostgreSQL in Docker): a sign-in succeeds when its token or user row is deleted while it saves; a refresh stores the new tokens encrypted; `invalid_grant` removes the row and leaves other listeners alone; the store leaves tokens alone that changed meanwhile, and writes nothing for deleted ones; the lock holds against a concurrent update; AC-5 with the stand-in job's items and offset in the database across two app instances.
 - E2E (`npm run test:e2e`): no new test. No page or route calls Spotify as the listener yet; the existing tests cover sign-in's redirect and errors.
 
 ## Rollout and rollback

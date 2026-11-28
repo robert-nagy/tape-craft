@@ -29,6 +29,11 @@ public sealed class TapeCraftDbContext(DbContextOptions<TapeCraftDbContext> opti
             user.HasIndex(u => u.SpotifyUserId).IsUnique();
         });
 
+        // A listener's records go with them: "Delete my data" removes the user, and PostgreSQL the rest.
+        modelBuilder.Entity<Track>().HasOne<User>().WithMany().HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<Analysis>().HasOne<User>().WithMany().HasForeignKey(a => a.UserId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<Playlist>().HasOne<User>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
+
         // Encrypted on write and decrypted on read, so neither token is ever stored in clear text.
         var protector = Protection.CreateProtector(TokenPurpose);
         var encrypted = new ValueConverter<string, string>(plain => protector.Protect(plain), stored => protector.Unprotect(stored));

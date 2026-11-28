@@ -1,7 +1,10 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.Repositories;
+using TapeCraft.Api.Infrastructure.Persistence;
 
 namespace TapeCraft.Api.Web;
 
@@ -34,6 +37,7 @@ public static class Session
             options.Cookie.Path = "/";
             options.ExpireTimeSpan = Lifetime;
             options.SlidingExpiration = true;
+            options.Events.OnValidatePrincipal = RejectUnknownListener;
             // An API caller without a session gets a status code, not a redirect to a login page.
             options.Events.OnRedirectToLogin = context =>
             {
@@ -48,5 +52,22 @@ public static class Session
         });
         services.AddAuthorization();
         return services;
+    }
+
+    /// <summary>The signed-in listener's ID, or null when the session names none.</summary>
+    public static Guid? ListenerId(this ClaimsPrincipal user) =>
+        Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+
+    /// <summary>
+    /// A session outlives its listener: another browser may hold a copy after "Delete my data". So each
+    /// request checks that the listener still exists. When that cannot be checked, the request fails and
+    /// the session is kept.
+    /// </summary>
+    private static async Task RejectUnknownListener(CookieValidatePrincipalContext context)
+    {
+        var listeners = context.HttpContext.RequestServices.GetRequiredService<IListenerLookup>();
+        if (context.Principal?.ListenerId() is { } id && await listeners.ExistsAsync(id, context.HttpContext.RequestAborted)) return;
+        context.RejectPrincipal();
+        await context.HttpContext.SignOutAsync(context.Scheme.Name);
     }
 }

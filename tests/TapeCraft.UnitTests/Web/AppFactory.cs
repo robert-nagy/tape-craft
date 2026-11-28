@@ -5,13 +5,14 @@ using Microsoft.Extensions.DependencyInjection;
 using TapeCraft.Api;
 using TapeCraft.Api.Infrastructure.Persistence;
 using TapeCraft.Api.Infrastructure.Spotify;
+using TapeCraft.UnitTests.DeleteMyData;
 using TapeCraft.UnitTests.SignIn;
 
 namespace TapeCraft.UnitTests.Web;
 
 /// <summary>
-/// The real app in memory, with the database replaced by <see cref="Probe"/> and <see cref="Store"/>,
-/// and Spotify by <see cref="Spotify"/>.
+/// The real app in memory, with the database replaced by <see cref="Probe"/>, <see cref="Store"/> and
+/// <see cref="Accounts"/>, and Spotify by <see cref="Spotify"/>.
 /// </summary>
 public sealed class AppFactory : WebApplicationFactory<Program>
 {
@@ -20,6 +21,8 @@ public sealed class AppFactory : WebApplicationFactory<Program>
     public FakeDatabaseProbe Probe { get; } = new();
 
     public FakeSignInStore Store { get; } = new();
+
+    public FakeAccounts Accounts { get; } = new();
 
     public FakeSpotify Spotify => Services.GetRequiredService<FakeSpotify>();
 
@@ -35,6 +38,8 @@ public sealed class AppFactory : WebApplicationFactory<Program>
         {
             services.AddSingleton<IDatabaseProbe>(Probe);
             services.AddSingleton<ISignInStore>(Store);
+            services.AddSingleton<IListenerLookup>(Accounts);
+            services.AddSingleton<IDataDeletionStore>(Accounts);
             services.AddSingleton(provider => new FakeSpotify(provider.GetRequiredService<SignInConfig>()));
             services.AddSingleton<ISpotify>(provider => provider.GetRequiredService<FakeSpotify>());
         });

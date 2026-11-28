@@ -1,10 +1,15 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Net.Http.Headers;
+using TapeCraft.Api.Infrastructure.Spotify;
 using TapeCraft.UnitTests.Web;
 
 namespace TapeCraft.UnitTests.SignIn;
@@ -191,6 +196,42 @@ public sealed class SignInHttpTests : IAsyncLifetime
         Assert.Equal("/?signin=failed", response.Headers.Location?.OriginalString);
         Assert.Empty(_app.Store.Saved);
         Assert.Equal(new SessionAnswer(false, null), await Session());
+    }
+
+    private sealed class Warnings : ILoggerProvider, ILogger
+    {
+        public ConcurrentQueue<string> Messages { get; } = new();
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Warning;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel)) Messages.Enqueue(formatter(state, exception));
+        }
+
+        public void Dispose() { }
+    }
+
+    [Fact]
+    public async Task Logs_why_spotify_could_not_be_reached()
+    {
+        var warnings = new Warnings();
+        await using var app = _app.WithWebHostBuilder(builder => builder.ConfigureLogging(logging => logging.AddProvider(warnings)));
+        _client = app.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        app.Services.GetRequiredService<FakeSpotify>().ExchangeFailure = new SpotifyException(
+            "Spotify could not be reached for the token request",
+            new HttpRequestException("The SSL connection could not be established", new IOException("certificate expired")));
+
+        var (query, _) = await StartSignIn();
+        await Callback($"code=the-code&state={query["state"]}");
+
+        Assert.Contains(
+            "Spotify sign-in failed: SpotifyException: Spotify could not be reached for the token request (IOException: certificate expired)",
+            warnings.Messages);
     }
 
     [Fact]

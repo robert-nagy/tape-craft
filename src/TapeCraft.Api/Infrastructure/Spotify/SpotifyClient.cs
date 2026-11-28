@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.WebUtilities;
@@ -6,7 +7,7 @@ using TapeCraft.Domain;
 namespace TapeCraft.Api.Infrastructure.Spotify;
 
 /// <summary>Spotify over HTTP. Follows the authorization code flow with PKCE, which needs no client secret.</summary>
-public sealed class SpotifyClient(HttpClient http, SignInConfig config) : ISpotify
+public sealed class SpotifyClient(HttpClient http, SignInConfig config, SpotifySender sender) : ISpotify
 {
     public static readonly Uri AccountsBase = new("https://accounts.spotify.com/");
     public static readonly Uri ApiBase = new("https://api.spotify.com/");
@@ -30,40 +31,72 @@ public sealed class SpotifyClient(HttpClient http, SignInConfig config) : ISpoti
 
     public async Task<SpotifyGrant> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(AccountsBase, "api/token"))
-        {
-            Content = new FormUrlEncodedContent(new Dictionary<string, string>
+        const string what = "token request";
+        // Not repeated after a server error: Spotify accepts an authorization code only once.
+        using var response = await PostTokenAsync(
+            new Dictionary<string, string>
             {
                 ["grant_type"] = "authorization_code",
                 ["code"] = code,
                 ["redirect_uri"] = config.RedirectUri.ToString(),
                 ["client_id"] = config.ClientId,
                 ["code_verifier"] = codeVerifier,
-            }),
-        };
-        var answer = await SendAsync<TokenAnswer>(request, "token request", cancellationToken);
+            },
+            what, repeatOnServerError: false, cancellationToken);
+        var answer = await SpotifyAnswer.ReadAsync<TokenAnswer>(response, what, cancellationToken);
         if (string.IsNullOrEmpty(answer.AccessToken) || string.IsNullOrEmpty(answer.RefreshToken) || answer.ExpiresIn <= 0)
             throw new SpotifyException("Spotify's token answer is incomplete");
         return new SpotifyGrant(answer.AccessToken, answer.RefreshToken, answer.ExpiresIn);
     }
 
+    /// <summary>
+    /// New tokens for a refresh token, or null when Spotify no longer accepts it (<c>invalid_grant</c>). Spotify may
+    /// return a new refresh token; when it does not, the grant holds the one that was used. Cancelling stops the
+    /// waits between attempts, never an attempt in progress, whose answer may be the only copy of a new token.
+    /// </summary>
+    public async Task<SpotifyGrant?> RefreshAsync(string refreshToken, CancellationToken cancellationToken)
+    {
+        const string what = "token refresh";
+        using var response = await PostTokenAsync(
+            new Dictionary<string, string>
+            {
+                ["grant_type"] = "refresh_token",
+                ["refresh_token"] = refreshToken,
+                ["client_id"] = config.ClientId,
+            },
+            what, repeatOnServerError: true, cancellationToken, finishAttempts: true);
+        if (response.StatusCode == HttpStatusCode.BadRequest
+            && await SpotifyAnswer.ErrorCodeAsync(response, CancellationToken.None) == "invalid_grant")
+            return null;
+        var answer = await SpotifyAnswer.ReadAsync<TokenAnswer>(response, what, CancellationToken.None);
+        if (string.IsNullOrEmpty(answer.AccessToken) || answer.ExpiresIn <= 0)
+            throw new SpotifyException("Spotify's token answer is incomplete");
+        return new SpotifyGrant(
+            answer.AccessToken, string.IsNullOrEmpty(answer.RefreshToken) ? refreshToken : answer.RefreshToken, answer.ExpiresIn);
+    }
+
     public async Task<SpotifyProfile> GetProfileAsync(string accessToken, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(ApiBase, "v1/me"));
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-        var answer = await SendAsync<ProfileAnswer>(request, "profile request", cancellationToken);
+        const string what = "profile request";
+        using var response = await sender.SendAsync(
+            http,
+            () => new HttpRequestMessage(HttpMethod.Get, new Uri(ApiBase, "v1/me"))
+            {
+                Headers = { Authorization = new AuthenticationHeaderValue("Bearer", accessToken) },
+            },
+            what, repeatOnServerError: true, cancellationToken);
+        var answer = await SpotifyAnswer.ReadAsync<ProfileAnswer>(response, what, cancellationToken);
         if (string.IsNullOrWhiteSpace(answer.Id)) throw new SpotifyException("Spotify's profile has no user ID");
         return new SpotifyProfile(answer.Id, string.IsNullOrWhiteSpace(answer.DisplayName) ? null : answer.DisplayName);
     }
 
-    private async Task<T> SendAsync<T>(HttpRequestMessage request, string what, CancellationToken cancellationToken)
-    {
-        using var response = await http.SendAsync(request, cancellationToken);
-        // The body of a refusal may echo the request, so only the status is reported.
-        if (!response.IsSuccessStatusCode) throw new SpotifyException($"Spotify answered the {what} with {(int)response.StatusCode}");
-        return await response.Content.ReadFromJsonAsync<T>(cancellationToken)
-            ?? throw new SpotifyException($"Spotify answered the {what} with an empty body");
-    }
+    private Task<HttpResponseMessage> PostTokenAsync(
+        Dictionary<string, string> form, string what, bool repeatOnServerError, CancellationToken cancellationToken,
+        bool finishAttempts = false) =>
+        sender.SendAsync(
+            http,
+            () => new HttpRequestMessage(HttpMethod.Post, new Uri(AccountsBase, "api/token")) { Content = new FormUrlEncodedContent(form) },
+            what, repeatOnServerError, cancellationToken, finishAttempts);
 
     private sealed record TokenAnswer(
         [property: JsonPropertyName("access_token")] string? AccessToken,
@@ -74,5 +107,3 @@ public sealed class SpotifyClient(HttpClient http, SignInConfig config) : ISpoti
         [property: JsonPropertyName("id")] string? Id,
         [property: JsonPropertyName("display_name")] string? DisplayName);
 }
-
-public sealed class SpotifyException(string message) : Exception(message);

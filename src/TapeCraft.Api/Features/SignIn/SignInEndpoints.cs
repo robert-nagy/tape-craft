@@ -66,8 +66,10 @@ public static class SignInEndpoints
         }
         catch (Exception failure) when (!context.RequestAborted.IsCancellationRequested)
         {
-            // The message names the step and status only; it never holds a code or token.
-            log.LogWarning("Spotify sign-in failed: {Type}: {Message}", failure.GetType().Name, failure.Message);
+            // The messages name the step, the status or what broke underneath; none holds a code or token.
+            var cause = failure.InnerException?.GetBaseException();
+            log.LogWarning("Spotify sign-in failed: {Type}: {Message}{Cause}", failure.GetType().Name, failure.Message,
+                cause is null ? "" : $" ({cause.GetType().Name}: {cause.Message})");
             return Results.Redirect(Failed);
         }
     }

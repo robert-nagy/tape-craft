@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Logging.Abstractions;
 using TapeCraft.Api;
 using TapeCraft.Api.Infrastructure.Spotify;
 
@@ -24,7 +25,8 @@ public sealed class SpotifyClientTests
     private static (SpotifyClient Client, Recorder Recorder) Client(HttpStatusCode status, string body)
     {
         var recorder = new Recorder(status, body);
-        return (new SpotifyClient(new HttpClient(recorder), Config), recorder);
+        var sender = new SpotifySender(TimeProvider.System, NullLogger<SpotifySender>.Instance);
+        return (new SpotifyClient(new HttpClient(recorder), Config, sender), recorder);
     }
 
     [Fact]

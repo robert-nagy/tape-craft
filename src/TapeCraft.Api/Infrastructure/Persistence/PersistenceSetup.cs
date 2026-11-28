@@ -14,6 +14,7 @@ public static class PersistenceSetup
         services.AddScoped<ISignInStore, EfSignInStore>();
         services.AddScoped<IDataDeletionStore, EfDataDeletionStore>();
         services.AddScoped<IListenerLookup, EfListenerLookup>();
+        services.AddSingleton<ISpotifyTokenStore, EfSpotifyTokenStore>();
         services.AddSingleton(TimeProvider.System);
         return services;
     }

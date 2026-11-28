@@ -6,7 +6,7 @@ using TapeCraft.Api.Web;
 namespace TapeCraft.Api.Features.DeleteMyData;
 
 /// <summary>
-/// "Delete my data": erase everything tape-craft keeps about the signed-in listener and sign them out.
+/// "Delete my data": erase everything TapeCraft keeps about the signed-in listener and sign them out.
 /// Playlists saved to their Spotify account are theirs and stay there, so nothing is sent to Spotify.
 /// </summary>
 public static class DeleteMyDataEndpoint

@@ -12,7 +12,7 @@ describe('LandingPage', () => {
         <p>sign-in goes here</p>
       </LandingPage>,
     );
-    expect(screen.getByRole('heading', { level: 1, name: 'tape-craft' })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'TapeCraft' })).toBeDefined();
     expect(screen.getByText('sign-in goes here')).toBeDefined();
     expect(screen.queryByText(/not available yet/)).toBeNull();
   });

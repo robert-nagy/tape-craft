@@ -4,7 +4,7 @@
   "complete": true,
   "compliance": true,
   "answers": {
-    "problem": "A Spotify user's Liked Songs grows into one huge unsorted list. Sorting it into mood, genre or activity playlists by hand is tedious, and Spotify offers no tool for it. tape-craft analyses the Liked Songs library and crafts playlists based on what the user needs.",
+    "problem": "A Spotify user's Liked Songs grows into one huge unsorted list. Sorting it into mood, genre or activity playlists by hand is tedious, and Spotify offers no tool for it. TapeCraft analyses the Liked Songs library and crafts playlists based on what the user needs.",
     "users": "Listener: the owner or a friend who signs in with their own Spotify account to organise their own Liked Songs into playlists\nOwner: runs and maintains the app and its Spotify developer app registration (through server access)",
     "data": "Spotify OAuth access and refresh tokens per user; Liked Songs metadata (track, album and artist IDs and names, genres, audio features); playlists the app creates in the user's Spotify account.",
     "scale": "Up to 50 users, each with up to 10,000 Liked Songs; low traffic, well under 1 request per second; Spotify Web API rate limits are the main constraint.",

@@ -1,6 +1,6 @@
 {
-  "name": "tape-craft",
-  "short_name": "tape-craft",
+  "name": "TapeCraft",
+  "short_name": "TapeCraft",
   "description": "Playlists crafted from your Spotify Liked Songs.",
   "id": "/",
   "start_url": "/",

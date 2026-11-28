@@ -43,7 +43,7 @@ test('shows the public landing page', async ({ context, server }) => {
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
   const response = await page.goto(server.url);
   expect(response.status()).toBe(200);
-  await expect(page.getByRole('heading', { level: 1, name: 'tape-craft' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'TapeCraft' })).toBeVisible();
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   expect(errors).toEqual([]);
 });
@@ -55,7 +55,7 @@ test('Chrome finds nothing that stops it being installed as a standalone app', a
 
   const manifest = await session.send('Page.getAppManifest');
   expect(manifest.errors).toEqual([]);
-  expect(JSON.parse(manifest.data)).toMatchObject({ name: 'tape-craft', display: 'standalone' });
+  expect(JSON.parse(manifest.data)).toMatchObject({ name: 'TapeCraft', display: 'standalone' });
   await expect
     .poll(async () => (await session.send('Page.getInstallabilityErrors')).installabilityErrors)
     .toEqual([]);
@@ -73,5 +73,5 @@ test('shows its own page while the server cannot be reached, and recovers', asyn
 
   await server.start();
   await page.getByRole('link', { name: 'Try again' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'tape-craft' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'TapeCraft' })).toBeVisible();
 });

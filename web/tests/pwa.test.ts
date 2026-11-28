@@ -7,8 +7,8 @@ describe('web app manifest', () => {
   it('declares a name, standalone display and 192 and 512 px icons', async () => {
     const manifest = JSON.parse(String(await read('public/manifest.webmanifest')));
     expect(manifest).toMatchObject({
-      name: 'tape-craft',
-      short_name: 'tape-craft',
+      name: 'TapeCraft',
+      short_name: 'TapeCraft',
       id: '/',
       start_url: '/',
       scope: '/',

@@ -27,7 +27,7 @@ async function networkFirst(request, fallback) {
     const cache = await caches.open(CACHE);
     return (
       (await cache.match(fallback)) ??
-      new Response('The tape-craft server cannot be reached.', {
+      new Response('The TapeCraft server cannot be reached.', {
         status: 503,
         headers: { 'content-type': 'text/plain; charset=utf-8' },
       })

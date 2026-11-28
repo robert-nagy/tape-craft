@@ -1,6 +1,6 @@
 namespace TapeCraft.Api.Infrastructure.Persistence;
 
-/// <summary>Erases what tape-craft keeps about a listener.</summary>
+/// <summary>Erases what TapeCraft keeps about a listener.</summary>
 public interface IDataDeletionStore
 {
     /// <summary>

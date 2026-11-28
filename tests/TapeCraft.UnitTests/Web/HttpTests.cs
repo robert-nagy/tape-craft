@@ -30,7 +30,7 @@ public sealed class HttpTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
         var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        Assert.Contains("<title>tape-craft</title>", html);
+        Assert.Contains("<title>TapeCraft</title>", html);
         Assert.Contains("<div id=\"root\"></div>", html);
         Assert.Equal(0, _app.Probe.Calls);
     }

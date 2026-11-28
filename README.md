@@ -1,10 +1,10 @@
-# tape-craft
+# TapeCraft
 
 Tool using Spotify API that makes sense of your Liked Songs and crafts playlists based on your needs.
 
 ## Problem
 
-A Spotify user's Liked Songs grows into one huge unsorted list. Sorting it into mood, genre or activity playlists by hand is tedious, and Spotify offers no tool for it. tape-craft analyses the Liked Songs library and crafts playlists based on what the user needs.
+A Spotify user's Liked Songs grows into one huge unsorted list. Sorting it into mood, genre or activity playlists by hand is tedious, and Spotify offers no tool for it. TapeCraft analyses the Liked Songs library and crafts playlists based on what the user needs.
 
 ## Users
 
@@ -33,7 +33,7 @@ npm run migrate
 npm start
 ```
 
-`npm start` builds the React frontend and runs the backend (`dotnet run --project src/TapeCraft.Api`). Then open <http://127.0.0.1:3000>, the address the redirect URI names, so that the browser keeps the sign-in cookie. In Google Chrome, use the install button in the address bar to add tape-craft as an app. While working on the frontend, `npm run dev --workspace web` serves it with hot reload on <http://localhost:5173>. Sign-in does not work there: Spotify returns to `SPOTIFY_REDIRECT_URI` on port 3000, where the browser has no sign-in cookie. Try signing in on <http://127.0.0.1:3000>.
+`npm start` builds the React frontend and runs the backend (`dotnet run --project src/TapeCraft.Api`). Then open <http://127.0.0.1:3000>, the address the redirect URI names, so that the browser keeps the sign-in cookie. In Google Chrome, use the install button in the address bar to add TapeCraft as an app. While working on the frontend, `npm run dev --workspace web` serves it with hot reload on <http://localhost:5173>. Sign-in does not work there: Spotify returns to `SPOTIFY_REDIRECT_URI` on port 3000, where the browser has no sign-in cookie. Try signing in on <http://127.0.0.1:3000>.
 
 For a throwaway local database:
 
@@ -86,7 +86,7 @@ All configuration comes from environment variables. Never commit credentials.
 
 ### Sign-in
 
-Listeners sign in with the authorization code flow with PKCE. tape-craft asks only for `user-library-read`, `playlist-modify-private`, `playlist-modify-public` and `playlist-read-private`.
+Listeners sign in with the authorization code flow with PKCE. TapeCraft asks only for `user-library-read`, `playlist-modify-private`, `playlist-modify-public` and `playlist-read-private`.
 
 | Route | What it does |
 | --- | --- |
@@ -173,7 +173,7 @@ Personal data (Spotify user ID, profile, OAuth tokens, cached library) is kept i
 
 ```mermaid
 flowchart LR
-  system["tape-craft"]
+  system["TapeCraft"]
   u0["Listener: the owner or a friend who sig…"]
   u0 --> system
   u1["Owner: runs and maintains the app and i…"]
@@ -188,8 +188,8 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-  subgraph system["tape-craft"]
-  c0["tape-craft: ASP.NET Core, React"]
+  subgraph system["TapeCraft"]
+  c0["TapeCraft: ASP.NET Core, React"]
   end
   store[("PostgreSQL")]
   c0 --> store

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SignIn } from '../src/features/sign-in/SignIn';
 import { fetchSession } from '../src/features/sign-in/session';
@@ -52,5 +52,36 @@ describe('SignIn', () => {
     await screen.findByRole('link', { name: 'Sign in with Spotify' });
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByText(/hacked/)).toBeNull();
+  });
+});
+
+describe('SignIn with actions for a signed-in listener', () => {
+  const actions = (endSession: (notice: string) => void) => (
+    <button type="button" onClick={() => endSession('Your data has been deleted.')}>
+      End it
+    </button>
+  );
+
+  it('AC-1: shows them to a signed-in listener', async () => {
+    render(<SignIn loadSession={async () => ({ signedIn: true, name: 'Ada' })} search="" signedInActions={actions} />);
+    expect(await screen.findByRole('button', { name: 'End it' })).toBeDefined();
+  });
+
+  it('shows none of them when signed out', async () => {
+    render(<SignIn loadSession={async () => ({ signedIn: false })} search="" signedInActions={actions} />);
+    await screen.findByRole('link', { name: 'Sign in with Spotify' });
+    expect(screen.queryByRole('button', { name: 'End it' })).toBeNull();
+  });
+
+  it('AC-7: lets an action end the session, saying why and offering to sign in again', async () => {
+    // An old error in the address bar must not reappear once the listener is signed out.
+    render(<SignIn loadSession={async () => ({ signedIn: true, name: 'Ada' })} search="?signin=failed" signedInActions={actions} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'End it' }));
+
+    expect(screen.getByRole('status').textContent).toBe('Your data has been deleted.');
+    expect(screen.getByRole('link', { name: 'Sign in with Spotify' })).toBeDefined();
+    expect(screen.queryByText('Signed in as Ada')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'End it' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

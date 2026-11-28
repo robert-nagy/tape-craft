@@ -2,7 +2,7 @@
 // serves is cached apart from that page and its assets.
 const PREFIX = 'tape-craft-';
 // Raise the version when the precached files change.
-const CACHE = `${PREFIX}offline-v1`;
+const CACHE = `${PREFIX}offline-v2`;
 const OFFLINE_PAGE = '/offline.html';
 const PRECACHE = [OFFLINE_PAGE, '/styles.css', '/icons/icon-192.png'];
 

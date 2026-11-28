@@ -94,7 +94,19 @@ Listeners sign in with the authorization code flow with PKCE. tape-craft asks on
 | `GET /auth/spotify/callback` | Refuses a missing or wrong state without calling Spotify, exchanges the code, and starts the session; redirects to `/`, `/?signin=denied` or `/?signin=failed` |
 | `GET /api/session` | `{"signedIn":false}` or `{"signedIn":true,"name":"…"}` |
 
-The session cookie `tapecraft.session` is HttpOnly, Secure and SameSite=Lax, lasts 14 days from the last visit, and holds no Spotify token. Access and refresh tokens are stored in the `tokens` table, encrypted with ASP.NET Core Data Protection. Browsers accept Secure cookies over plain HTTP only on `localhost` and `127.0.0.1`, so a deployed app needs HTTPS.
+The session cookie `tapecraft.session` is HttpOnly, Secure and SameSite=Lax, lasts 14 days from the last visit, and holds no Spotify token. Every request with a session checks that the listener still exists; if not, the session is refused and the cookie removed. Access and refresh tokens are stored in the `tokens` table, encrypted with ASP.NET Core Data Protection. Browsers accept Secure cookies over plain HTTP only on `localhost` and `127.0.0.1`, so a deployed app needs HTTPS.
+
+### Delete my data
+
+A signed-in listener can choose "Delete my data" and confirm it. `DELETE /api/my-data` then removes their profile, Spotify tokens, cached library, analysis and playlist records in one database transaction, and signs them out. Every copy of their old session stops working. Nothing is sent to Spotify, so playlists saved to their account stay there. The listener can remove the app's access to their account in their Spotify account settings. Database backups still hold the data until they expire.
+
+| Answer | Meaning |
+| --- | --- |
+| 204 | Everything is deleted and the session cookie removed |
+| 401 | No valid session |
+| 500 | The deletion failed; the listener stays signed in |
+
+A new table that holds anything about a listener must reference `users`, directly or through another such table, with a required foreign key and `ON DELETE CASCADE`. An integration test fails otherwise.
 
 ### Health check
 
@@ -104,9 +116,9 @@ The session cookie `tapecraft.session` is HttpOnly, Secure and SameSite=Lax, las
 
 | Command | Runs | Needs |
 | --- | --- | --- |
-| `npm test` | frontend tests (Vitest), then backend unit and architecture tests (xUnit), including sign-in against a fake Spotify | |
-| `npm run test:integration` | migrations, health check, shutdown, stored sign-ins and token encryption, and the container image, against a throwaway PostgreSQL | Docker |
-| `npm run test:e2e` | landing page, installability, offline page and the sign-in redirect and errors in Chromium, against the published app (Spotify's page is stubbed) | the .NET SDK, and `npx playwright install chromium` once |
+| `npm test` | frontend tests (Vitest), then backend unit and architecture tests (xUnit), including sign-in against a fake Spotify and deletion against a fake database | |
+| `npm run test:integration` | migrations, health check, shutdown, stored sign-ins and token encryption, data deletion, and the container image, against a throwaway PostgreSQL | Docker |
+| `npm run test:e2e` | landing page, installability, offline page, the sign-in redirect and errors, and the "Delete my data" dialog in Chromium, against the published app (Spotify's page, and the signed-in answers, are stubbed) | the .NET SDK, and `npx playwright install chromium` once |
 
 ### Container
 

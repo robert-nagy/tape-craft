@@ -81,11 +81,11 @@ describe('service worker', () => {
   });
 
   it('removes only its own outdated caches on activation', async () => {
-    stores.set('tape-craft-offline-v0', new Map());
+    stores.set('tape-craft-offline-v1', new Map());
     stores.set('someone-else', new Map());
     await lifecycle('install');
     await lifecycle('activate');
-    expect([...stores.keys()]).toEqual(['someone-else', 'tape-craft-offline-v1']);
+    expect([...stores.keys()]).toEqual(['someone-else', 'tape-craft-offline-v2']);
     expect(self.clients.claim).toHaveBeenCalled();
   });
 

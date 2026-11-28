@@ -1,6 +1,6 @@
 # RFC: Add Spotify API client with token refresh and rate-limit handling
 
-> Issue: #8 | Created: 2026-11-28 | Status: Draft
+> Issue: #8 | Created: 2026-11-28 | Status: Implemented, in review
 
 ## Summary
 
@@ -27,6 +27,7 @@ No `.sentinel/architecture.json`; the decision is [ADR 0001](../adr/0001-stack-a
 | `Infrastructure/Spotify/ISpotifyWebApi.cs`, `SpotifyWebApi.cs` | `GetAsync<T>(userId, path)`: the Web API as the listener, with one refresh and retry on 401 |
 | `Infrastructure/Spotify/SpotifyTokenRefresher.cs` | One refresh at a time per listener; saves the new tokens or deletes them |
 | `Infrastructure/Spotify/SpotifyClient.cs` | Gains `RefreshAsync`; all its requests go through `SpotifySender` |
+| `Infrastructure/Spotify/SpotifyAnswer.cs` | Reads answers and error codes; refusals are reported by status only |
 | `Infrastructure/Persistence/ISpotifyTokenStore.cs`, `EfSpotifyTokenStore.cs` | Find, replace and delete a listener's tokens |
 | `Web/SpotifySignInRequired.cs` | Turns `SpotifySignInRequiredException` into a 401 and ends the session |
 

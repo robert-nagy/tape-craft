@@ -54,7 +54,7 @@ The stack and architecture are recorded in [ADR 0001](docs/adr/0001-stack-and-ar
 | --- | --- |
 | `src/TapeCraft.Domain/` | Entities and playlist rules, in plain C# |
 | `src/TapeCraft.Api/Features/` | One folder per use case, such as `Health/` |
-| `src/TapeCraft.Api/Infrastructure/` | Database access (EF Core) and, later, the Spotify client |
+| `src/TapeCraft.Api/Infrastructure/` | Database access (EF Core) and the Spotify client |
 | `src/TapeCraft.Api/Web/` | Cross-cutting HTTP concerns, such as security headers |
 | `web/` | React and TypeScript frontend; `web/src/features/` uses the same feature names |
 | `tests/` | Backend unit and integration tests, and Playwright tests in `tests/e2e/` |
@@ -96,6 +96,19 @@ Listeners sign in with the authorization code flow with PKCE. tape-craft asks on
 
 The session cookie `tapecraft.session` is HttpOnly, Secure and SameSite=Lax, lasts 14 days from the last visit, and holds no Spotify token. Access and refresh tokens are stored in the `tokens` table, encrypted with ASP.NET Core Data Protection. Browsers accept Secure cookies over plain HTTP only on `localhost` and `127.0.0.1`, so a deployed app needs HTTPS.
 
+### Calls to Spotify
+
+Code that reads from Spotify as a listener uses `ISpotifyWebApi`. It copes with these on its own:
+
+| Spotify answers | What happens |
+| --- | --- |
+| 401 | The access token is refreshed with the refresh token, and the request is sent once more |
+| `invalid_grant` to a refresh | The listener's tokens are deleted; the request that needed them answers 401 `{"error":"spotify_sign_in_required",…}` and ends the session |
+| 429 | Nothing is sent to that Spotify host until `Retry-After` has passed. A wait over 60 seconds, or a sixth limit for one request, is reported instead |
+| 5xx | Up to 3 attempts, with a random wait of at most 1 and then 2 seconds, then the failure is reported. A sign-in's code exchange is not repeated, because a code works once |
+
+Each attempt has 10 seconds; a network failure or timeout is reported at once. Sign-in's requests wait and retry the same way. A bulk read uses `PagedRead`, which stores each page with the offset to continue from, so that a sync that stopped does not start over. The refresh lock and the remembered rate limits live in memory, so run one instance of the app.
+
 ### Health check
 
 `GET /healthz` answers within 3 seconds: 200 when the database is reachable, 503 when it is not.
@@ -104,8 +117,8 @@ The session cookie `tapecraft.session` is HttpOnly, Secure and SameSite=Lax, las
 
 | Command | Runs | Needs |
 | --- | --- | --- |
-| `npm test` | frontend tests (Vitest), then backend unit and architecture tests (xUnit), including sign-in against a fake Spotify | |
-| `npm run test:integration` | migrations, health check, shutdown, stored sign-ins and token encryption, and the container image, against a throwaway PostgreSQL | Docker |
+| `npm test` | frontend tests (Vitest), then backend unit and architecture tests (xUnit), including sign-in and the Spotify client against a fake Spotify | |
+| `npm run test:integration` | migrations, health check, shutdown, stored sign-ins, token encryption and refresh, resuming a stand-in sync, and the container image, against a throwaway PostgreSQL | Docker |
 | `npm run test:e2e` | landing page, installability, offline page and the sign-in redirect and errors in Chromium, against the published app (Spotify's page is stubbed) | the .NET SDK, and `npx playwright install chromium` once |
 
 ### Container

@@ -12,6 +12,8 @@ public static class PersistenceSetup
         services.AddDbContext<TapeCraftDbContext>((provider, options) => Configure(options, provider.GetRequiredService<NpgsqlDataSource>()));
         services.AddSingleton<IDatabaseProbe, NpgsqlDatabaseProbe>();
         services.AddScoped<ISignInStore, EfSignInStore>();
+        services.AddScoped<IDataDeletionStore, EfDataDeletionStore>();
+        services.AddScoped<IListenerLookup, EfListenerLookup>();
         services.AddSingleton<ISpotifyTokenStore, EfSpotifyTokenStore>();
         services.AddSingleton(TimeProvider.System);
         return services;

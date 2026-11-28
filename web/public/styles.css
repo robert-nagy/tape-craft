@@ -34,9 +34,55 @@ a {
   text-decoration: none;
 }
 
-.button:focus-visible {
+button {
+  padding: 0.6rem 1.2rem;
+  border: 1px solid #f4f1ea;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.button:focus-visible,
+button:focus-visible {
   outline: 3px solid #f4f1ea;
   outline-offset: 2px;
+}
+
+button.danger {
+  border-color: #ff7a7a;
+  background: #ff7a7a;
+  color: #0b0b0b;
+}
+
+dialog {
+  box-sizing: border-box;
+  width: calc(100% - 2rem);
+  max-width: 28rem;
+  padding: 1.5rem;
+  border: 1px solid #55506e;
+  border-radius: 1rem;
+  background: #2a2739;
+  color: #f4f1ea;
+  text-align: center;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
 }
 
 [role='alert'] {

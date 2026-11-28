@@ -33,9 +33,12 @@ public sealed class FakeSignInStore : ISignInStore
 {
     public ConcurrentQueue<(SpotifyProfile Profile, SpotifyGrant Grant)> Saved { get; } = new();
 
+    public User? LastUser { get; private set; }
+
     public Task<User> SaveSignInAsync(SpotifyProfile profile, SpotifyGrant grant, DateTimeOffset now, CancellationToken cancellationToken)
     {
         Saved.Enqueue((profile, grant));
-        return Task.FromResult(User.Register(profile, now));
+        LastUser = User.Register(profile, now);
+        return Task.FromResult(LastUser);
     }
 }

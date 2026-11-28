@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { DeleteMyData } from './features/delete-my-data/DeleteMyData';
 import { LandingPage } from './features/landing/LandingPage';
 import { SignIn } from './features/sign-in/SignIn';
 import { registerServiceWorker } from './registerServiceWorker';
@@ -10,7 +11,7 @@ if (!root) throw new Error('The page has no #root element');
 createRoot(root).render(
   <StrictMode>
     <LandingPage>
-      <SignIn />
+      <SignIn signedInActions={(endSession) => <DeleteMyData onSignedOut={endSession} />} />
     </LandingPage>
   </StrictMode>,
 );

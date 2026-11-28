@@ -1,10 +1,10 @@
-# tape-craft
+# TapeCraft
 
 Tool using Spotify API that makes sense of your Liked Songs and crafts playlists based on your needs.
 
 ## Problem
 
-A Spotify user's Liked Songs grows into one huge unsorted list. Sorting it into mood, genre or activity playlists by hand is tedious, and Spotify offers no tool for it. tape-craft analyses the Liked Songs library and crafts playlists based on what the user needs.
+A Spotify user's Liked Songs grows into one huge unsorted list. Sorting it into mood, genre or activity playlists by hand is tedious, and Spotify offers no tool for it. TapeCraft analyses the Liked Songs library and crafts playlists based on what the user needs.
 
 ## Users
 
@@ -33,7 +33,7 @@ npm run migrate
 npm start
 ```
 
-`npm start` builds the React frontend and runs the backend (`dotnet run --project src/TapeCraft.Api`). Then open <http://127.0.0.1:3000>, the address the redirect URI names, so that the browser keeps the sign-in cookie. In Google Chrome, use the install button in the address bar to add tape-craft as an app. While working on the frontend, `npm run dev --workspace web` serves it with hot reload on <http://localhost:5173>. Sign-in does not work there: Spotify returns to `SPOTIFY_REDIRECT_URI` on port 3000, where the browser has no sign-in cookie. Try signing in on <http://127.0.0.1:3000>.
+`npm start` builds the React frontend and runs the backend (`dotnet run --project src/TapeCraft.Api`). Then open <http://127.0.0.1:3000>, the address the redirect URI names, so that the browser keeps the sign-in cookie. In Google Chrome, use the install button in the address bar to add TapeCraft as an app. While working on the frontend, `npm run dev --workspace web` serves it with hot reload on <http://localhost:5173>. Sign-in does not work there: Spotify returns to `SPOTIFY_REDIRECT_URI` on port 3000, where the browser has no sign-in cookie. Try signing in on <http://127.0.0.1:3000>.
 
 For a throwaway local database:
 
@@ -86,7 +86,7 @@ All configuration comes from environment variables. Never commit credentials.
 
 ### Sign-in
 
-Listeners sign in with the authorization code flow with PKCE. tape-craft asks only for `user-library-read`, `playlist-modify-private`, `playlist-modify-public` and `playlist-read-private`.
+Listeners sign in with the authorization code flow with PKCE. TapeCraft asks only for `user-library-read`, `playlist-modify-private`, `playlist-modify-public` and `playlist-read-private`.
 
 | Route | What it does |
 | --- | --- |
@@ -94,7 +94,19 @@ Listeners sign in with the authorization code flow with PKCE. tape-craft asks on
 | `GET /auth/spotify/callback` | Refuses a missing or wrong state without calling Spotify, exchanges the code, and starts the session; redirects to `/`, `/?signin=denied` or `/?signin=failed` |
 | `GET /api/session` | `{"signedIn":false}` or `{"signedIn":true,"name":"…"}` |
 
-The session cookie `tapecraft.session` is HttpOnly, Secure and SameSite=Lax, lasts 14 days from the last visit, and holds no Spotify token. Access and refresh tokens are stored in the `tokens` table, encrypted with ASP.NET Core Data Protection. Browsers accept Secure cookies over plain HTTP only on `localhost` and `127.0.0.1`, so a deployed app needs HTTPS.
+The session cookie `tapecraft.session` is HttpOnly, Secure and SameSite=Lax, lasts 14 days from the last visit, and holds no Spotify token. Only routes under `/api` see the session. Each such request checks that the listener still exists; if not, the session is refused and the cookie removed. If the check cannot be made, the request answers 500, the cookie is kept, and the page says it cannot check the sign-in. Access and refresh tokens are stored in the `tokens` table, encrypted with ASP.NET Core Data Protection. Browsers accept Secure cookies over plain HTTP only on `localhost` and `127.0.0.1`, so a deployed app needs HTTPS.
+
+### Delete my data
+
+A signed-in listener can choose "Delete my data" and confirm it. `DELETE /api/my-data` then removes their profile, Spotify tokens, cached library, analysis and playlist records in one database transaction, and signs them out. Every copy of their old session stops working. Nothing is sent to Spotify, so playlists saved to their account stay there. The listener can remove the app's access to their account in their Spotify account settings. Database backups still hold the data until they expire.
+
+| Answer | Meaning |
+| --- | --- |
+| 204 | Everything is deleted and the session cookie removed |
+| 401 | No valid session |
+| 500 | The deletion, or the session check before it, failed; nothing is deleted and the listener stays signed in |
+
+A new table that holds anything about a listener must reference `users`, directly or through another such table, with a required foreign key and `ON DELETE CASCADE`. An integration test fails otherwise.
 
 ### Calls to Spotify
 
@@ -117,9 +129,9 @@ Each attempt has 10 seconds; a network failure or timeout is reported at once. S
 
 | Command | Runs | Needs |
 | --- | --- | --- |
-| `npm test` | frontend tests (Vitest), then backend unit and architecture tests (xUnit), including sign-in and the Spotify client against a fake Spotify | |
-| `npm run test:integration` | migrations, health check, shutdown, stored sign-ins, token encryption and refresh, resuming a stand-in sync, and the container image, against a throwaway PostgreSQL | Docker |
-| `npm run test:e2e` | landing page, installability, offline page and the sign-in redirect and errors in Chromium, against the published app (Spotify's page is stubbed) | the .NET SDK, and `npx playwright install chromium` once |
+| `npm test` | frontend tests (Vitest), then backend unit and architecture tests (xUnit), including sign-in and the Spotify client against a fake Spotify, and deletion against a fake database | |
+| `npm run test:integration` | migrations, health check, shutdown, stored sign-ins, token encryption and refresh, resuming a stand-in sync, data deletion, and the container image, against a throwaway PostgreSQL | Docker |
+| `npm run test:e2e` | landing page, installability, offline page, the sign-in redirect and errors, and the "Delete my data" dialog in Chromium, against the published app (Spotify's page, and the signed-in answers, are stubbed) | the .NET SDK, and `npx playwright install chromium` once |
 
 ### Container
 
@@ -174,7 +186,7 @@ Personal data (Spotify user ID, profile, OAuth tokens, cached library) is kept i
 
 ```mermaid
 flowchart LR
-  system["tape-craft"]
+  system["TapeCraft"]
   u0["Listener: the owner or a friend who sig…"]
   u0 --> system
   u1["Owner: runs and maintains the app and i…"]
@@ -189,8 +201,8 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-  subgraph system["tape-craft"]
-  c0["tape-craft: ASP.NET Core, React"]
+  subgraph system["TapeCraft"]
+  c0["TapeCraft: ASP.NET Core, React"]
   end
   store[("PostgreSQL")]
   c0 --> store

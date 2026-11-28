@@ -1,5 +1,6 @@
 using TapeCraft.Api;
 using Microsoft.AspNetCore.DataProtection;
+using TapeCraft.Api.Features.DeleteMyData;
 using TapeCraft.Api.Features.Health;
 using TapeCraft.Api.Features.SignIn;
 using TapeCraft.Api.Infrastructure.Persistence;
@@ -62,5 +63,6 @@ app.UseAuthorization();
 app.UseSpotifySignInRequired();
 app.MapHealthEndpoint();
 app.MapSignInEndpoints();
+app.MapDeleteMyDataEndpoint();
 await app.RunAsync();
 return 0;

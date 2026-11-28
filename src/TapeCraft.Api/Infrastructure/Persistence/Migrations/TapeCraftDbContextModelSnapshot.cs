@@ -29,8 +29,15 @@ namespace TapeCraft.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
                     b.HasKey("Id")
                         .HasName("pk_analysis");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_analysis_user_id");
 
                     b.ToTable("analysis", (string)null);
                 });
@@ -42,8 +49,15 @@ namespace TapeCraft.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
                     b.HasKey("Id")
                         .HasName("pk_playlists");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_playlists_user_id");
 
                     b.ToTable("playlists", (string)null);
                 });
@@ -90,8 +104,15 @@ namespace TapeCraft.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
                     b.HasKey("Id")
                         .HasName("pk_tracks");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_tracks_user_id");
 
                     b.ToTable("tracks", (string)null);
                 });
@@ -126,6 +147,26 @@ namespace TapeCraft.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("users", (string)null);
                 });
 
+            modelBuilder.Entity("TapeCraft.Domain.Analysis", b =>
+                {
+                    b.HasOne("TapeCraft.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_analysis_users_user_id");
+                });
+
+            modelBuilder.Entity("TapeCraft.Domain.Playlist", b =>
+                {
+                    b.HasOne("TapeCraft.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_playlists_users_user_id");
+                });
+
             modelBuilder.Entity("TapeCraft.Domain.Token", b =>
                 {
                     b.HasOne("TapeCraft.Domain.User", null)
@@ -134,6 +175,16 @@ namespace TapeCraft.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_tokens_users_user_id");
+                });
+
+            modelBuilder.Entity("TapeCraft.Domain.Track", b =>
+                {
+                    b.HasOne("TapeCraft.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tracks_users_user_id");
                 });
 #pragma warning restore 612, 618
         }

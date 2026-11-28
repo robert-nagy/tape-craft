@@ -53,6 +53,58 @@ public sealed class RetryTests
         Assert.Equal(3, _spotify.Http.Requests.Count);
     }
 
+    /// <summary>Holds back the answers to the first two requests; later ones get a song.</summary>
+    private (TaskCompletionSource<HttpResponseMessage> First, TaskCompletionSource<HttpResponseMessage> Second) TwoInFlight()
+    {
+        var first = new TaskCompletionSource<HttpResponseMessage>();
+        var second = new TaskCompletionSource<HttpResponseMessage>();
+        var requests = 0;
+        _spotify.Http.RespondAsync = _ => Interlocked.Increment(ref requests) switch
+        {
+            1 => first.Task,
+            2 => second.Task,
+            _ => Task.FromResult(Song()),
+        };
+        return (first, second);
+    }
+
+    [Fact]
+    public async Task AC3_a_later_shorter_limit_does_not_shorten_a_longer_one()
+    {
+        var (first, second) = TwoInFlight();
+        var calls = Task.WhenAll(Get(), Get());
+
+        first.SetResult(TooMany(7));
+        Assert.Equal(Seconds(7), await _spotify.Time.NextWait());
+        second.SetResult(TooMany(2));
+        Assert.Equal(Seconds(7), await _spotify.Time.NextWait());
+        _spotify.Time.Advance(Seconds(6));
+        Assert.Equal(2, _spotify.Http.Requests.Count);
+
+        _spotify.Time.Advance(Seconds(1));
+        await calls.WaitAsync(Seconds(5), Cancel);
+        Assert.Equal(4, _spotify.Http.Requests.Count);
+    }
+
+    [Fact]
+    public async Task AC3_a_call_already_waiting_waits_on_when_the_limit_grows()
+    {
+        var (first, second) = TwoInFlight();
+        var calls = Task.WhenAll(Get(), Get());
+
+        first.SetResult(TooMany(2));
+        Assert.Equal(Seconds(2), await _spotify.Time.NextWait());
+        second.SetResult(TooMany(7));
+        Assert.Equal(Seconds(7), await _spotify.Time.NextWait());
+        _spotify.Time.Advance(Seconds(2));
+        Assert.Equal(Seconds(5), await _spotify.Time.NextWait());
+        Assert.Equal(2, _spotify.Http.Requests.Count);
+
+        _spotify.Time.Advance(Seconds(5));
+        await calls.WaitAsync(Seconds(5), Cancel);
+        Assert.Equal(4, _spotify.Http.Requests.Count);
+    }
+
     [Fact]
     public async Task AC3_reads_a_retry_after_date_against_spotifys_own_clock()
     {

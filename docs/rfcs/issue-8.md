@@ -89,7 +89,7 @@ No new route. Any route that calls Spotify can now answer `401 {"error":"spotify
 
 Inside the code: new `ISpotifyWebApi` and `ISpotifyTokenStore`; `SpotifyClient` takes a `SpotifySender`.
 
-Sign-in changes in one way: its token and profile requests now wait out short rate limits, and the profile request is repeated after a 5xx.
+Sign-in changes: its token and profile requests now wait out short rate limits, and the profile request is repeated after a 5xx. Because failures are now wrapped in `SpotifyException`, the sign-in warning also logs the underlying cause (such as a TLS or JSON error), never a code or token.
 
 ## Data changes
 

@@ -4,7 +4,7 @@ import { deleteMyData, type DeletionOutcome } from './deleteMyData';
 const problems = {
   failed: 'Nothing was deleted. Please try again.',
   unknown:
-    'We got no clear answer from tape-craft, so we cannot tell whether your data was deleted. ' +
+    'We got no clear answer from TapeCraft, so we cannot tell whether your data was deleted. ' +
     'Reload the page: if you are still signed in, try again.',
 };
 
@@ -22,6 +22,8 @@ export function DeleteMyData({ onSignedOut, remove = deleteMyData }: Props) {
   const [deleting, setDeleting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  // A ref, so that "close" sees the answer arrive even before the next render.
+  const inFlight = useRef(false);
   const title = useId();
   const description = useId();
 
@@ -38,9 +40,18 @@ export function DeleteMyData({ onSignedOut, remove = deleteMyData }: Props) {
   // Closing returns the focus to the button that opened the dialog; "close" then removes it.
   const close = () => dialog.current?.close();
 
+  // A browser may close the dialog although "cancel" was prevented (Chrome does on a second Escape).
+  // The deletion cannot be called back, so the dialog opens again until the answer is in.
+  function closed() {
+    if (inFlight.current) dialog.current?.showModal();
+    else setConfirming(false);
+  }
+
   async function confirm() {
+    inFlight.current = true;
     setDeleting(true);
     const outcome = await remove();
+    inFlight.current = false;
     setDeleting(false);
     close();
     if (outcome === 'deleted') onSignedOut('Your data has been deleted.');
@@ -62,11 +73,11 @@ export function DeleteMyData({ onSignedOut, remove = deleteMyData }: Props) {
           aria-labelledby={title}
           aria-describedby={description}
           onCancel={(event) => deleting && event.preventDefault()}
-          onClose={() => setConfirming(false)}
+          onClose={closed}
         >
           <h2 id={title}>Delete your data?</h2>
           <p id={description}>
-            tape-craft will permanently delete your Spotify sign-in tokens, profile, cached Liked Songs, analysis
+            TapeCraft will permanently delete your Spotify sign-in tokens, profile, cached Liked Songs, analysis
             results and playlist records, and sign you out. Playlists already saved in your Spotify account stay
             there.
           </p>

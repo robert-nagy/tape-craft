@@ -10,7 +10,7 @@ export async function deleteMyData(fetcher: typeof fetch = fetch): Promise<Delet
     const response = await fetcher('/api/my-data', { method: 'DELETE', credentials: 'same-origin' });
     if (response.status === 204) return 'deleted';
     if (response.status === 401) return 'signed-out';
-    // Only the app's own 500 says the deletion failed; a proxy's 502 or 504 says nothing about it.
+    // The app answers 500 when it deleted nothing; a proxy's 502 or 504 says nothing about it.
     return response.status === 500 ? 'failed' : 'unknown';
   } catch {
     return 'unknown';

@@ -142,9 +142,36 @@ public sealed class DeleteMyDataHttpTests : IAsyncLifetime
         _app.Accounts.LookupFailure = new InvalidOperationException("the database is down");
         // The test server hands an unhandled error to the caller; a real server answers 500.
         await Assert.ThrowsAsync<InvalidOperationException>(() => _browser.DeleteAsync(Path, Cancel));
+        await Assert.ThrowsAsync<InvalidOperationException>(Session);
         Assert.Empty(_app.Accounts.Deletions);
 
         _app.Accounts.LookupFailure = null;
+        Assert.Contains("\"signedIn\":true", await Session());
+    }
+
+    [Theory]
+    [InlineData("/healthz", HttpStatusCode.OK)]
+    [InlineData("/auth/spotify/sign-in", HttpStatusCode.Redirect)]
+    [InlineData("/auth/spotify/callback?code=the-code&state=old", HttpStatusCode.Redirect)]
+    [InlineData("/missing", HttpStatusCode.NotFound)]
+    public async Task Routes_outside_the_api_ignore_the_session_and_never_check_it(string path, HttpStatusCode expected)
+    {
+        await SignIn();
+        _app.Accounts.LookupFailure = new InvalidOperationException("the database is down");
+
+        var response = await _browser.GetAsync(path, Cancel);
+
+        Assert.Equal(expected, response.StatusCode);
+        Assert.False(TouchesTheSession(response), "the session cookie changed");
+        Assert.Equal(0, _app.Accounts.Lookups);
+    }
+
+    [Fact]
+    public async Task Signing_in_again_works_with_a_session_left_over_from_a_deleted_listener()
+    {
+        await SignIn();
+        _app.Accounts.Remove(_app.Store.LastUser!.Id);
+        await SignIn();
         Assert.Contains("\"signedIn\":true", await Session());
     }
 

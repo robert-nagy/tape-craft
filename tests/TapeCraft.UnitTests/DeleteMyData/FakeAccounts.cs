@@ -16,11 +16,16 @@ public sealed class FakeAccounts : IListenerLookup, IDataDeletionStore
 
     public Exception? LookupFailure { get; set; }
 
+    public int Lookups;
+
     /// <summary>Removes a listener behind the app's back, as another browser's deletion would.</summary>
     public void Remove(Guid listenerId) => _gone[listenerId] = true;
 
-    public Task<bool> ExistsAsync(Guid listenerId, CancellationToken cancellationToken) =>
-        LookupFailure is null ? Task.FromResult(!_gone.ContainsKey(listenerId)) : Task.FromException<bool>(LookupFailure);
+    public Task<bool> ExistsAsync(Guid listenerId, CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref Lookups);
+        return LookupFailure is null ? Task.FromResult(!_gone.ContainsKey(listenerId)) : Task.FromException<bool>(LookupFailure);
+    }
 
     public Task DeleteAllAsync(Guid listenerId, CancellationToken cancellationToken)
     {

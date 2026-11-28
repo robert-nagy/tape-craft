@@ -37,7 +37,7 @@ export function SignIn({ loadSession = fetchSession, search = window.location.se
 
   return (
     <section aria-label="Spotify account">
-      {message && !session?.signedIn && !notice && <p role="alert">{message}</p>}
+      {message && session?.signedIn !== true && !notice && <p role="alert">{message}</p>}
       {/* Always present, so that screen readers announce a notice that appears in it. */}
       <div role="status">{notice && <p>{notice}</p>}</div>
       {session?.signedIn === true && (
@@ -46,7 +46,10 @@ export function SignIn({ loadSession = fetchSession, search = window.location.se
           {signedInActions?.(endSession)}
         </>
       )}
-      {session?.signedIn === false && (
+      {session?.signedIn === false && session.unavailable && (
+        <p role="alert">TapeCraft cannot check your sign-in right now. Reload the page in a moment.</p>
+      )}
+      {session?.signedIn === false && !session.unavailable && (
         <a className="button" href="/auth/spotify/sign-in">
           Sign in with Spotify
         </a>

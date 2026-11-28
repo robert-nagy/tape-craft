@@ -94,7 +94,7 @@ Listeners sign in with the authorization code flow with PKCE. tape-craft asks on
 | `GET /auth/spotify/callback` | Refuses a missing or wrong state without calling Spotify, exchanges the code, and starts the session; redirects to `/`, `/?signin=denied` or `/?signin=failed` |
 | `GET /api/session` | `{"signedIn":false}` or `{"signedIn":true,"name":"…"}` |
 
-The session cookie `tapecraft.session` is HttpOnly, Secure and SameSite=Lax, lasts 14 days from the last visit, and holds no Spotify token. Every request with a session checks that the listener still exists; if not, the session is refused and the cookie removed. Access and refresh tokens are stored in the `tokens` table, encrypted with ASP.NET Core Data Protection. Browsers accept Secure cookies over plain HTTP only on `localhost` and `127.0.0.1`, so a deployed app needs HTTPS.
+The session cookie `tapecraft.session` is HttpOnly, Secure and SameSite=Lax, lasts 14 days from the last visit, and holds no Spotify token. Only routes under `/api` see the session. Each such request checks that the listener still exists; if not, the session is refused and the cookie removed. If the check cannot be made, the request answers 500, the cookie is kept, and the page says it cannot check the sign-in. Access and refresh tokens are stored in the `tokens` table, encrypted with ASP.NET Core Data Protection. Browsers accept Secure cookies over plain HTTP only on `localhost` and `127.0.0.1`, so a deployed app needs HTTPS.
 
 ### Delete my data
 
@@ -104,7 +104,7 @@ A signed-in listener can choose "Delete my data" and confirm it. `DELETE /api/my
 | --- | --- |
 | 204 | Everything is deleted and the session cookie removed |
 | 401 | No valid session |
-| 500 | The deletion failed; the listener stays signed in |
+| 500 | The deletion, or the session check before it, failed; nothing is deleted and the listener stays signed in |
 
 A new table that holds anything about a listener must reference `users`, directly or through another such table, with a required foreign key and `ON DELETE CASCADE`. An integration test fails otherwise.
 

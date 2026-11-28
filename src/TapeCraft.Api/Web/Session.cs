@@ -14,6 +14,9 @@ public static class Session
     public const string CookieName = "tapecraft.session";
     public static readonly TimeSpan Lifetime = TimeSpan.FromDays(14);
 
+    /// <summary>The routes that see the session; every route for signed-in listeners belongs under it.</summary>
+    public const string ApiPath = "/api";
+
     /// <summary>
     /// Keeps the key ring in DATA_PROTECTION_KEYS_DIR, outside the container (ADR 0001), so that a redeploy
     /// neither signs listeners out nor makes their stored tokens unreadable.
@@ -60,11 +63,18 @@ public static class Session
 
     /// <summary>
     /// A session outlives its listener: another browser may hold a copy after "Delete my data". So each
-    /// request checks that the listener still exists. When that cannot be checked, the request fails and
-    /// the session is kept.
+    /// API request checks that the listener still exists. When that cannot be checked, the request fails
+    /// and the session is kept.
     /// </summary>
     private static async Task RejectUnknownListener(CookieValidatePrincipalContext context)
     {
+        // Only the API knows signed-in listeners. Elsewhere the request is anonymous and the cookie is left
+        // alone, so that the health check and signing in never depend on this lookup.
+        if (!context.Request.Path.StartsWithSegments(ApiPath))
+        {
+            context.RejectPrincipal();
+            return;
+        }
         var listeners = context.HttpContext.RequestServices.GetRequiredService<IListenerLookup>();
         if (context.Principal?.ListenerId() is { } id && await listeners.ExistsAsync(id, context.HttpContext.RequestAborted)) return;
         context.RejectPrincipal();

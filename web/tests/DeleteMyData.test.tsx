@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DeleteMyData } from '../src/features/delete-my-data/DeleteMyData';
 import { deleteMyData, type DeletionOutcome } from '../src/features/delete-my-data/deleteMyData';
@@ -149,5 +149,23 @@ describe('DeleteMyData', () => {
 
     finish('deleted');
     await waitFor(() => expect(onSignedOut).toHaveBeenCalled());
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens the dialog again when the browser closes it while deleting', async () => {
+    let finish: (outcome: DeletionOutcome) => void = () => {};
+    const { onSignedOut } = setUp(new Promise<DeletionOutcome>((resolve) => (finish = resolve)));
+    click('Delete my data');
+    click('Delete permanently');
+
+    // Chrome closes on a second Escape even though "cancel" was prevented.
+    act(() => (screen.getByRole('dialog') as HTMLDialogElement).close());
+
+    expect(screen.getByRole('dialog', { name: 'Delete your data?' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Deleting…' })).toBeDefined();
+    finish('failed');
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onSignedOut).not.toHaveBeenCalled();
   });
 });

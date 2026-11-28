@@ -63,6 +63,31 @@ for (const [how, cancel] of [
   });
 }
 
+test('a second Escape does not close the dialog while the deletion is running', async ({ page, server }) => {
+  await openSignedIn(page, server);
+  let answer;
+  const held = new Promise((resolve) => (answer = resolve));
+  // Routes added later come first: this one holds the answer back.
+  await page.route('**/api/my-data', async (route) => {
+    await held;
+    await route.fulfill({ status: 204 });
+  });
+  await ask(page).click();
+  await page.getByRole('button', { name: 'Delete permanently' }).click();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+
+  // Let the browser deliver any "close" event before looking.
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Deleting…' })).toBeDisabled();
+
+  answer();
+  await expect(page.getByRole('status')).toHaveText('Your data has been deleted.');
+  await expect(page.getByRole('dialog')).toBeHidden();
+});
+
 test('AC-5: a failed deletion leaves the listener signed in and says nothing was deleted', async ({ page, server }) => {
   const deletions = await openSignedIn(page, server, 500);
   await ask(page).click();

@@ -22,32 +22,35 @@ Follows the recorded decision, [ADR 0001](../adr/0001-stack-and-architecture.md)
 | `src/TapeCraft.Api/Infrastructure/Persistence/TapeCraftDbContext.cs` | Required foreign keys from `tracks`, `analysis` and `playlists` to `users`, `ON DELETE CASCADE` (as `tokens` already has) |
 | `src/TapeCraft.Api/Infrastructure/Persistence/IDataDeletionStore.cs`, `EfDataDeletionStore.cs` | Port for the feature: delete everything about one listener, with one `DELETE FROM users` statement |
 | `src/TapeCraft.Api/Infrastructure/Persistence/IListenerLookup.cs`, `EfListenerLookup.cs` | Port for the session check: does this listener still exist? |
-| `src/TapeCraft.Api/Web/Session.cs` | `ListenerId()` reads the listener from the session; the cookie's `OnValidatePrincipal` rejects and deletes a session whose listener no longer exists |
+| `src/TapeCraft.Api/Web/Session.cs` | `ListenerId()` reads the listener from the session; the cookie's `OnValidatePrincipal` rejects and deletes a session whose listener no longer exists, and ignores the session outside `/api` |
 | `src/TapeCraft.Api/Features/DeleteMyData/` | `DELETE /api/my-data`: delete, then sign out |
 | `web/src/features/delete-my-data/` | `deleteMyData()` and the `DeleteMyData` button and dialog |
 | `web/public/styles.css`, `web/public/sw.js` | Button and dialog styles; the offline cache version goes up, because the stylesheet is precached |
+| `web/src/features/sign-in/session.ts` | A server error or no answer means the session is unavailable, not signed out |
 | `web/src/features/sign-in/SignIn.tsx` | A slot for signed-in actions, which can end the session on the page with a notice. `main.tsx` puts `DeleteMyData` in it, so neither feature imports the other |
 
 **One transaction.** A single `DELETE` on `users` and its cascades run in one implicit PostgreSQL transaction: all rows go, or none do. Listing the tables in code was rejected, because a table added later would silently be left behind. Instead, an integration test fails when any table other than `users` and the EF migration history has no cascading foreign-key path to `users`. That makes #4 and #7 include their records.
 
 **Endpoint.** Requires a session (401 without one). It deletes, then signs out and answers 204. If the deletion throws, it logs the error, answers 500 and leaves the cookie alone. It does not use the request's cancellation token: a confirmed deletion finishes even when the browser goes away. Deleting a listener who is already gone succeeds. The feature has no Spotify dependency.
 
-**Old sessions.** The session cookie holds the listener's ID and is valid for 14 days, so removing it from one browser is not enough. `OnValidatePrincipal` looks the ID up on every authenticated request (one indexed query; the app expects under 1 request per second). A missing listener, or a session without a readable ID, is rejected and the cookie deleted. Signing in again creates a new user with a new ID, so old cookies never come back to life. If the database cannot be reached, the request fails and the cookie is kept: no request is served on an unchecked session, and a database outage signs nobody out.
+**Old sessions.** The session cookie holds the listener's ID and is valid for 14 days, so removing it from one browser is not enough. `OnValidatePrincipal` looks the ID up on every request under `/api` that carries a session (one indexed query; the app expects under 1 request per second). A missing listener, or a session without a readable ID, is rejected and the cookie deleted. Signing in again creates a new user with a new ID, so old cookies never come back to life.
+
+Outside `/api` the request is anonymous and the cookie is left alone, so the health check and signing in do not depend on the lookup. A future route for signed-in listeners belongs under `/api`; anywhere else it would answer 401. If the database cannot be reached, an API request fails with 500 and the cookie is kept: no request is served on an unchecked session, and a database outage signs nobody out. The page then says it cannot check the sign-in, instead of offering to sign in.
 
 **Cross-site requests.** The route accepts only `DELETE`. The cookie is SameSite=Lax, and the app allows no cross-origin requests, so a browser neither sends the cookie from another site nor lets another origin send `DELETE`. No antiforgery token is added.
 
-**Frontend.** Signed in, the page shows "Delete my data". It opens a modal `<dialog>` that says what is deleted and that playlists already saved in the Spotify account stay there, with "Cancel" (focused first) and "Delete permanently". Cancel or Escape closes it without a request. While deleting, both buttons are disabled. Outcomes:
+**Frontend.** Signed in, the page shows "Delete my data". It opens a modal `<dialog>` that says what is deleted and that playlists already saved in the Spotify account stay there, with "Cancel" (focused first) and "Delete permanently". Cancel or Escape closes it without a request. While deleting, both buttons are disabled and the dialog stays open: a browser that closes it anyway (Chrome, on a second Escape) sees it opened again. Outcomes:
 
 | Answer | Page |
 | --- | --- |
 | 204 | Signed out, "Your data has been deleted." and "Sign in with Spotify" |
 | 401 | Signed out, with a note that the session had already ended |
-| 500 | Still signed in, "Nothing was deleted. Please try again." |
+| 500 (deletion or session check failed) | Still signed in, "Nothing was deleted. Please try again." |
 | no answer, or any other status | Still signed in, a message that the result is unknown and to reload to check |
 
 ## API changes
 
-New route `DELETE /api/my-data`: 204 (data deleted, session cookie removed), 401 (no valid session), 500 (nothing deleted). Existing routes keep their shape; `GET /api/session` now answers `{"signedIn":false}` for a session whose listener was deleted.
+New route `DELETE /api/my-data`: 204 (data deleted, session cookie removed), 401 (no valid session), 500 (nothing deleted). Existing routes keep their shape; `GET /api/session` now answers `{"signedIn":false}` for a session whose listener was deleted, and 500 when a session cannot be checked.
 
 ## Data changes
 
@@ -57,7 +60,7 @@ Migration `AddDataOwners`: `tracks`, `analysis` and `playlists` each get `user_i
 
 ## Test plan
 
-- Unit (`npm test`): the endpoint against fake ports (AC-4, AC-5, AC-7): 204 and an expired cookie on success; 500 and a kept session on failure; 401 without a session; only `DELETE` is routed; a session whose listener is gone, or that names none, is refused and its cookie removed; a database failure during the check keeps the cookie. Frontend (AC-1, AC-2, AC-3, AC-5, AC-7): the button only when signed in, the dialog text, cancel and Escape send nothing, each outcome in the table.
+- Unit (`npm test`): the endpoint against fake ports (AC-4, AC-5, AC-7): 204 and an expired cookie on success; 500 and a kept session on failure; 401 without a session; only `DELETE` is routed; a session whose listener is gone, or that names none, is refused and its cookie removed; a database failure during the check keeps the cookie; routes outside `/api` never check the session. Frontend (AC-1, AC-2, AC-3, AC-5, AC-7): the button only when signed in, the dialog text, cancel and Escape send nothing, each outcome in the table.
 - Integration (`npm run test:integration`, Docker): the real app and PostgreSQL, with rows for two listeners in all five tables: AC-4, AC-6 and AC-9 (mine gone, the other's unchanged); AC-5 with a database trigger that makes one cascaded delete fail, so that every row remains and the session still works; AC-7 with a saved copy of the old cookie; AC-8 with every outgoing HTTP request recorded; the migration's columns and foreign keys; the guard that every table cascades from `users`.
 - E2E (`npm run test:e2e`, Chromium against the published app): AC-1, AC-2, AC-3, AC-5 and the page after success (AC-7), with `/api/session` and the delete answer stubbed, because a real sign-in needs a Spotify account; unstubbed, the published app refuses a deletion without a session with 401.
 

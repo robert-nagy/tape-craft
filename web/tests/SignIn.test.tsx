@@ -19,6 +19,7 @@ describe('fetchSession', () => {
   it('treats a refused or odd answer as signed out', async () => {
     expect(await fetchSession(answer({ signedIn: true, name: 'Ada' }, 404))).toEqual({ signedIn: false });
     expect(await fetchSession(answer({ signedIn: 'yes' }))).toEqual({ signedIn: false });
+    expect(await fetchSession(vi.fn(async () => new Response('<!doctype html>')))).toEqual({ signedIn: false });
   });
 
   it('does not call a listener signed out when the server cannot tell', async () => {

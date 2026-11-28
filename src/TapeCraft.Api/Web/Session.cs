@@ -41,6 +41,13 @@ public static class Session
             options.ExpireTimeSpan = Lifetime;
             options.SlidingExpiration = true;
             options.Events.OnValidatePrincipal = RejectUnknownListener;
+            // The handler plans a renewal before it validates, so outside the API, where nothing is checked,
+            // it has to be told not to.
+            options.Events.OnCheckSlidingExpiration = context =>
+            {
+                if (!IsApi(context.Request)) context.ShouldRenew = false;
+                return Task.CompletedTask;
+            };
             // An API caller without a session gets a status code, not a redirect to a login page.
             options.Events.OnRedirectToLogin = context =>
             {
@@ -57,6 +64,8 @@ public static class Session
         return services;
     }
 
+    private static bool IsApi(HttpRequest request) => request.Path.StartsWithSegments(ApiPath);
+
     /// <summary>The signed-in listener's ID, or null when the session names none.</summary>
     public static Guid? ListenerId(this ClaimsPrincipal user) =>
         Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
@@ -70,7 +79,7 @@ public static class Session
     {
         // Only the API knows signed-in listeners. Elsewhere the request is anonymous and the cookie is left
         // alone, so that the health check and signing in never depend on this lookup.
-        if (!context.Request.Path.StartsWithSegments(ApiPath))
+        if (!IsApi(context.Request))
         {
             context.RejectPrincipal();
             return;

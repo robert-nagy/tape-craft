@@ -48,6 +48,20 @@ public sealed class DeleteMyDataHttpTests : IAsyncLifetime
         return $"{cookie.Name}={cookie.Value}";
     }
 
+    private CookieAuthenticationOptions SessionOptions => _app.Services
+        .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(CookieAuthenticationDefaults.AuthenticationScheme);
+
+    /// <summary>A session cookie as the app writes it, signed in <paramref name="age"/> ago.</summary>
+    private string ForgeSession(string listenerId, TimeSpan age = default)
+    {
+        var options = SessionOptions;
+        var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, listenerId)], CookieAuthenticationDefaults.AuthenticationScheme);
+        var issued = DateTimeOffset.UtcNow - age;
+        var properties = new AuthenticationProperties { IssuedUtc = issued, ExpiresUtc = issued + options.ExpireTimeSpan };
+        var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), properties, CookieAuthenticationDefaults.AuthenticationScheme);
+        return $"{SessionCookie}={options.TicketDataFormat.Protect(ticket)}";
+    }
+
     private static IList<SetCookieHeaderValue> Cookies(HttpResponseMessage response) =>
         response.Headers.TryGetValues(HeaderNames.SetCookie, out var values) ? SetCookieHeaderValue.ParseList(values.ToList()) : [];
 
@@ -121,14 +135,9 @@ public sealed class DeleteMyDataHttpTests : IAsyncLifetime
     [Fact]
     public async Task AC7_refuses_a_session_without_a_listener_id()
     {
-        var options = _app.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
-            .Get(CookieAuthenticationDefaults.AuthenticationScheme);
-        var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "not-an-id")], CookieAuthenticationDefaults.AuthenticationScheme);
-        var properties = new AuthenticationProperties { ExpiresUtc = DateTimeOffset.UtcNow.AddDays(1) };
-        var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), properties, CookieAuthenticationDefaults.AuthenticationScheme);
         using var other = NewBrowser(handleCookies: false);
 
-        var response = await Send(other, HttpMethod.Delete, Path, $"{SessionCookie}={options.TicketDataFormat.Protect(ticket)}");
+        var response = await Send(other, HttpMethod.Delete, Path, ForgeSession("not-an-id"));
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.True(RemovesTheSession(response));
@@ -164,6 +173,35 @@ public sealed class DeleteMyDataHttpTests : IAsyncLifetime
         Assert.Equal(expected, response.StatusCode);
         Assert.False(TouchesTheSession(response), "the session cookie changed");
         Assert.Equal(0, _app.Accounts.Lookups);
+    }
+
+    [Theory]
+    [InlineData("/healthz")]
+    [InlineData("/auth/spotify/sign-in")]
+    [InlineData("/auth/spotify/callback?code=the-code&state=old")]
+    [InlineData("/missing")]
+    public async Task Routes_outside_the_api_never_renew_an_ageing_session(string path)
+    {
+        // Past half its lifetime, so that the cookie handler would renew it.
+        var cookie = ForgeSession(Guid.CreateVersion7().ToString(), age: TimeSpan.FromDays(10));
+        using var other = NewBrowser(handleCookies: false);
+
+        var response = await Send(other, HttpMethod.Get, path, cookie);
+
+        Assert.False(TouchesTheSession(response), "an unchecked session was renewed");
+    }
+
+    [Fact]
+    public async Task The_api_renews_an_ageing_session_of_a_listener_who_still_exists()
+    {
+        var cookie = ForgeSession(Guid.CreateVersion7().ToString(), age: TimeSpan.FromDays(10));
+        using var other = NewBrowser(handleCookies: false);
+
+        var response = await Send(other, HttpMethod.Get, "/api/session", cookie);
+
+        var renewed = Assert.Single(Cookies(response), c => c.Name == SessionCookie);
+        var ticket = SessionOptions.TicketDataFormat.Unprotect(renewed.Value.ToString());
+        Assert.True(ticket?.Properties.ExpiresUtc > DateTimeOffset.UtcNow.AddDays(13), "the session was not renewed");
     }
 
     [Fact]

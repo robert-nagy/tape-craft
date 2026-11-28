@@ -21,7 +21,7 @@ namespace TapeCraft.UnitTests.SpotifyApi;
 /// </summary>
 public sealed class SignInRequiredHttpTests
 {
-    private const string Path = "/test/spotify";
+    private const string Path = "/api/test/spotify";
 
     private sealed class CallsSpotify(FakeTokenStore tokens) : IStartupFilter
     {

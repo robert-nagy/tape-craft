@@ -2,23 +2,26 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
+using TapeCraft.Api.Web;
 using TapeCraft.DomainLogic.SignIn;
 
 namespace TapeCraft.Api.Features.SignIn;
 
-/// <summary>Sign in with Spotify (authorization code flow with PKCE) and tell the page who is signed in.</summary>
+/// <summary>Sign in with Spotify (authorization code flow with PKCE) tell the page who is signed in, and log out.</summary>
 public static class SignInEndpoints
 {
     public const string StartPath = "/auth/spotify/sign-in";
     public const string SessionPath = "/api/session";
     public const string Denied = "/?signin=denied";
     public const string Failed = "/?signin=failed";
+    private const string PictureClaim = "picture";
 
     public static IEndpointRouteBuilder MapSignInEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet(StartPath, Start);
         endpoints.MapGet(SignInConfig.CallbackPath, Callback);
         endpoints.MapGet(SessionPath, CurrentSession);
+        endpoints.MapDelete(SessionPath, (Delegate)LogOut).RequireSameOrigin();
 
         return endpoints;
     }
@@ -55,12 +58,13 @@ public static class SignInEndpoints
 
         try
         {
-            var user = await service.SignInAsync(code, attempt.CodeVerifier, context.RequestAborted);
+            var (user, pictureUrl) = await service.SignInAsync(code, attempt.CodeVerifier, context.RequestAborted);
 
             // The session holds who the listener is, never a Spotify token.
             var identity = new ClaimsIdentity(
                 [new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()), new Claim(ClaimTypes.Name, user.DisplayName ?? user.SpotifyUserId)],
                 CookieAuthenticationDefaults.AuthenticationScheme);
+            if (pictureUrl is not null) identity.AddClaim(new Claim(PictureClaim, pictureUrl));
             await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
 
             return Results.Redirect("/");
@@ -81,8 +85,17 @@ public static class SignInEndpoints
         var user = context.User;
 
         return user.Identity?.IsAuthenticated == true
-            ? Results.Json(new { signedIn = true, name = user.FindFirstValue(ClaimTypes.Name) })
+            ? Results.Json(new { signedIn = true, name = user.FindFirstValue(ClaimTypes.Name), pictureUrl = user.FindFirstValue(PictureClaim) })
             : Results.Json(new { signedIn = false });
+    }
+
+    /// <summary>Ends the session in this browser only. What TapeCraft saved for the listener stays.</summary>
+    private static async Task<IResult> LogOut(HttpContext context)
+    {
+        NoStore(context);
+        await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+
+        return Results.NoContent();
     }
 
     private static void NoStore(HttpContext context) => context.Response.Headers.CacheControl = "no-store";

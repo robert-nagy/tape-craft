@@ -1,9 +1,11 @@
+using TapeCraft.Api.Infrastructure.Spotify;
+
 namespace TapeCraft.Api.Web;
 
 public static class SecurityHeaders
 {
     public const string ContentSecurityPolicy =
-        "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
+        $"default-src 'self'; img-src 'self' {SpotifyClient.ImageServer}; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
 
     /// <summary>Adds the security headers to every response. Register it first.</summary>
     public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app) =>

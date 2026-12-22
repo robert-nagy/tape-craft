@@ -84,6 +84,27 @@ public sealed class SpotifyClientTests
     }
 
     [Theory]
+    // The smallest picture that stays sharp in the top bar.
+    [InlineData("""[{"url":"https://i.scdn.co/image/big","width":300,"height":300},{"url":"https://i.scdn.co/image/tiny","width":32,"height":32},{"url":"https://i.scdn.co/image/fits","width":80,"height":80}]""", "https://i.scdn.co/image/fits")]
+    [InlineData("""[{"url":"https://i.scdn.co/image/tiny","width":32,"height":32}]""", "https://i.scdn.co/image/tiny")]
+    [InlineData("""[{"url":"https://i.scdn.co/image/unsized","width":null,"height":null}]""", "https://i.scdn.co/image/unsized")]
+    [InlineData("""[{"url":"https://elsewhere.example/a","width":80},{"url":"https://i.scdn.co/image/own","width":300}]""", "https://i.scdn.co/image/own")]
+    [InlineData("""[{"url":"https://elsewhere.example/a"}]""", null)]
+    [InlineData("""[{"url":"http://i.scdn.co/image/plain"}]""", null)]
+    [InlineData("""[{"url":"https://i.scdn.co.evil.example/a"}]""", null)]
+    [InlineData("""[{"url":"https://ada@i.scdn.co/a"}]""", null)]
+    [InlineData("""[{"url":"javascript:alert(1)"},{"url":""},{},null]""", null)]
+    [InlineData("[]", null)]
+    [InlineData("null", null)]
+    public async Task Keeps_a_picture_only_from_Spotifys_image_server(string images, string? expected)
+    {
+        var (client, _) = Client(HttpStatusCode.OK, $$"""{"id":"ada-id","display_name":"Ada","images":{{images}}}""");
+        var profile = await client.GetProfileAsync("BQD", TestContext.Current.CancellationToken);
+
+        Assert.Equal(new("ada-id", "Ada", expected), profile);
+    }
+
+    [Theory]
     [InlineData("""{"display_name":"Ada"}""")]
     [InlineData("""{"id":" ","display_name":"Ada"}""")]
     public async Task Refuses_a_profile_without_an_id(string body)

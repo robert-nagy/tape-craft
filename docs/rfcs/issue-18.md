@@ -63,10 +63,11 @@ The picture's link goes into the encrypted session cookie, next to the name that
 | `TapeCraft.Api/Features/LibrarySongs/` | New: endpoint, request and response |
 | `TapeCraft.Api/Features/SignIn/` | Log-out route, picture in the session |
 | `TapeCraft.Api/Infrastructure/` | `EfLibrarySongsStore`, positions in `EfLibrarySyncStore`, `images` in the profile answer |
-| `web/src/App.tsx` | New: decides which screen to show; `main.tsx` only starts it |
+| `web/src/App.tsx`, `LibraryScreen.tsx` | New: decide which screen to show; `main.tsx` only starts the app |
 | `web/src/features/top-bar/`, `tape/`, `library-songs/` | New: top bar and menu, cassette, song list with `librarySongs.api.ts` |
 | `web/src/features/library-sync/`, `sign-in/`, `delete-my-data/` | Adapted to the new layout; `landing/` is removed |
-| `web/public/sw.js` | Cache version raised, because `styles.css` changes |
+| `web/public/` | `sw.js`: cache version raised, because `styles.css` changes; Spotify's logo; `offline.html` |
+| `TapeCraft.Api/Web/` | `WholeNumberAttribute`, so that text in `offset` or `limit` is reported by field; pictures from `i.scdn.co` in the content security policy |
 
 ## API changes
 

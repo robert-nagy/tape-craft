@@ -86,6 +86,7 @@ The maintainer approved these changes on 2026-12-23. Where they differ from the 
 - **Requests.** `SyncRequest` is bound from the body and checked with DataAnnotations. Error answers are problem details with a fixed text, the fields at fault and a `code`.
 - **Origin check.** Use the browser's `Sec-Fetch-Site`, which holds behind a TLS proxy. Without it, compare `Origin` with the origin of `SPOTIFY_REDIRECT_URI`.
 - **Changed library.** A changed total or a repeated song is checked before the page itself, and so is a mismatch between the saved songs and the offset. Each leads to restartRequired.
+- **Checks.** The migration `AddLibrarySyncChecks` adds the constraints on song details and durations, separately, so that databases with the first sync migration get them too.
 - **Codes.** 409: `sync_busy`, `sync_out_of_date`, `library_changed`. 502: `spotify_failed`, `spotify_page_unusable`, `track_unsupported`, `library_too_large`. 429: `spotify_rate_limited`. 503: `storage_unavailable`, for every route under `/api`, the session check included. A deletion that fails still answers 500.
 
 ## Open questions

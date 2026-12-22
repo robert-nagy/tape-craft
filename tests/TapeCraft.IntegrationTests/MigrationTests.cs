@@ -42,7 +42,7 @@ public sealed class MigrationTests : IAsyncLifetime
 
         var first = await Migrate();
         Assert.True(first.Code == 0, first.Output);
-        Assert.Contains("Applied 4 migration(s)", first.Output);
+        Assert.Contains("Applied 5 migration(s)", first.Output);
         Assert.DoesNotContain("fail", first.Output, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("warn", first.Output, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(Tables, await PublicTables());
@@ -50,9 +50,18 @@ public sealed class MigrationTests : IAsyncLifetime
             Assert.Equal(
                 ["id|uuid|NO", "user_id|uuid|NO"],
                 await Query($"SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_name = '{table}' ORDER BY 1"));
-        Assert.Contains("spotify_track_id|text|NO", await Query("SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_name = 'tracks' ORDER BY 1"));
+        // The five details of a song and nothing else (AC-6 of issue #4).
+        Assert.Equal(
+            ["album_name|text|NO", "artist_names|ARRAY|NO", "duration_ms|integer|NO", "id|uuid|NO", "name|text|NO", "spotify_track_id|text|NO", "user_id|uuid|NO"],
+            await Query("SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_name = 'tracks' ORDER BY 1"));
+        Assert.Equal(
+            ["album_name|text|YES", "artist_names|ARRAY|YES", "duration_ms|integer|YES", "name|text|YES", "spotify_track_id|text|NO", "user_id|uuid|NO"],
+            await Query("SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_name = 'library_sync_items' ORDER BY 1"));
+        Assert.Equal(
+            ["next_offset|integer|NO", "phase|text|NO", "revision|uuid|NO", "total|integer|YES", "user_id|uuid|NO"],
+            await Query("SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_name = 'library_syncs' ORDER BY 1"));
         // No default owner: a row must say whom it belongs to.
-        Assert.Empty(await Query("SELECT table_name FROM information_schema.columns WHERE table_name IN ('analysis', 'playlists', 'tracks') AND column_name = 'user_id' AND column_default IS NOT NULL"));
+        Assert.Empty(await Query("SELECT table_name FROM information_schema.columns WHERE table_name IN ('analysis', 'library_sync_items', 'library_syncs', 'playlists', 'tracks') AND column_default IS NOT NULL"));
         Assert.Equal(
             ["created_at|timestamp with time zone|NO", "display_name|text|YES", "id|uuid|NO", "spotify_user_id|text|NO"],
             await Query("SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_name = 'users' ORDER BY 1"));

@@ -42,35 +42,6 @@ namespace TapeCraft.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("analysis", (string)null);
                 });
 
-            modelBuilder.Entity("TapeCraft.Domain.SyncProgress", b =>
-                {
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
-                    b.Property<int>("NextOffset")
-                        .HasColumnType("integer")
-                        .HasColumnName("next_offset");
-
-                    b.Property<string>("Phase")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("phase");
-
-                    b.Property<Guid>("Revision")
-                        .HasColumnType("uuid")
-                        .HasColumnName("revision");
-
-                    b.Property<int?>("Total")
-                        .HasColumnType("integer")
-                        .HasColumnName("total");
-
-                    b.HasKey("UserId")
-                        .HasName("pk_library_syncs");
-
-                    b.ToTable("library_syncs", (string)null);
-                });
-
             modelBuilder.Entity("TapeCraft.Domain.LibrarySyncItem", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -100,7 +71,12 @@ namespace TapeCraft.Api.Infrastructure.Persistence.Migrations
                     b.HasKey("UserId", "SpotifyTrackId")
                         .HasName("pk_library_sync_items");
 
-                    b.ToTable("library_sync_items", (string)null);
+                    b.ToTable("library_sync_items", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_library_sync_items_details", "num_nulls(name, duration_ms, artist_names, album_name) IN (0, 4)");
+
+                            t.HasCheckConstraint("ck_library_sync_items_duration_ms", "duration_ms >= 0");
+                        });
                 });
 
             modelBuilder.Entity("TapeCraft.Domain.Playlist", b =>
@@ -121,6 +97,35 @@ namespace TapeCraft.Api.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_playlists_user_id");
 
                     b.ToTable("playlists", (string)null);
+                });
+
+            modelBuilder.Entity("TapeCraft.Domain.SyncProgress", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("NextOffset")
+                        .HasColumnType("integer")
+                        .HasColumnName("next_offset");
+
+                    b.Property<string>("Phase")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("phase");
+
+                    b.Property<Guid>("Revision")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.Property<int?>("Total")
+                        .HasColumnType("integer")
+                        .HasColumnName("total");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_library_syncs");
+
+                    b.ToTable("library_syncs", (string)null);
                 });
 
             modelBuilder.Entity("TapeCraft.Domain.Token", b =>
@@ -200,7 +205,10 @@ namespace TapeCraft.Api.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_tracks_user_id_spotify_track_id");
 
-                    b.ToTable("tracks", (string)null);
+                    b.ToTable("tracks", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tracks_duration_ms", "duration_ms >= 0");
+                        });
                 });
 
             modelBuilder.Entity("TapeCraft.Domain.User", b =>
@@ -243,16 +251,6 @@ namespace TapeCraft.Api.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_analysis_users_user_id");
                 });
 
-            modelBuilder.Entity("TapeCraft.Domain.SyncProgress", b =>
-                {
-                    b.HasOne("TapeCraft.Domain.User", null)
-                        .WithOne()
-                        .HasForeignKey("TapeCraft.Domain.SyncProgress", "UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_library_syncs_users_user_id");
-                });
-
             modelBuilder.Entity("TapeCraft.Domain.LibrarySyncItem", b =>
                 {
                     b.HasOne("TapeCraft.Domain.User", null)
@@ -271,6 +269,16 @@ namespace TapeCraft.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_playlists_users_user_id");
+                });
+
+            modelBuilder.Entity("TapeCraft.Domain.SyncProgress", b =>
+                {
+                    b.HasOne("TapeCraft.Domain.User", null)
+                        .WithOne()
+                        .HasForeignKey("TapeCraft.Domain.SyncProgress", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_library_syncs_users_user_id");
                 });
 
             modelBuilder.Entity("TapeCraft.Domain.Token", b =>

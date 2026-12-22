@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using TapeCraft.Api.Infrastructure.Persistence;
 using TapeCraft.Domain;
 using TapeCraft.DomainLogic.LibrarySync;
+using Npgsql;
 using Testcontainers.PostgreSql;
 
 namespace TapeCraft.IntegrationTests;
@@ -208,5 +209,21 @@ public sealed class LibrarySyncTests : IAsyncLifetime
         await browser.DeleteAsync("/api/my-data", Cancel);
         Assert.Equal(SaveResult.ListenerGone, await Save(new SyncStep(progress, published.Revision, StartsOver: true, page.Songs)));
         Assert.Empty(await Tracks());
+    }
+
+    [Theory]
+    [InlineData("INSERT INTO library_sync_items (user_id, spotify_track_id, name) SELECT id, 'x', 'Half a song' FROM users", "ck_library_sync_items_details")]
+    [InlineData("INSERT INTO library_sync_items (user_id, spotify_track_id, name, duration_ms, artist_names, album_name) SELECT id, 'x', 'n', -1, '{a}', 'a' FROM users", "ck_library_sync_items_duration_ms")]
+    [InlineData("UPDATE tracks SET duration_ms = -1", "ck_tracks_duration_ms")]
+    public async Task The_database_refuses_half_a_song_and_a_negative_duration(string sql, string constraint)
+    {
+        using var browser = await SignIn();
+        await Saved(Post(browser, "start", Guid.Empty));
+        await using var scope = _app.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<TapeCraftDbContext>().Database;
+
+        var refusal = await Assert.ThrowsAsync<PostgresException>(() => database.ExecuteSqlRawAsync(sql.Replace("{a}", "{{a}}"), Cancel));
+
+        Assert.Equal(constraint, refusal.ConstraintName);
     }
 }

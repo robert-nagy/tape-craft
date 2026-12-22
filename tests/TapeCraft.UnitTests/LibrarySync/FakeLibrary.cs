@@ -16,6 +16,9 @@ public sealed class FakeLibrary : ILikedSongsReader, ILibrarySyncStore
     /// <summary>What Spotify answers at an offset; a library of 120 songs unless a test says otherwise.</summary>
     public Func<int, Task<LikedSongsPage>> Read { get; set; } = offset => Task.FromResult(Songs.Page(120, offset, Math.Min(50, 120 - offset)));
 
+    /// <summary>What saving answers, as when another request or a deletion came first.</summary>
+    public SaveResult SaveAnswer { get; set; }
+
     public Exception? StoreFailure { get; set; }
 
     public Task<LikedSongsPage> ReadPageAsync(Guid userId, int offset, int limit, CancellationToken cancellationToken)
@@ -30,11 +33,13 @@ public sealed class FakeLibrary : ILikedSongsReader, ILibrarySyncStore
     public Task<IReadOnlySet<string>> ReadTrackIdsAsync(Guid userId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlySet<string>>(_read.ToHashSet());
 
-    public Task<bool> SaveAsync(SyncStep step, CancellationToken cancellationToken)
+    public Task<SaveResult> SaveAsync(SyncStep step, CancellationToken cancellationToken)
     {
+        if (SaveAnswer != SaveResult.Saved) return Task.FromResult(SaveAnswer);
+
         if (step.StartsOver) _read.Clear();
         _read.UnionWith(step.Songs.Select(song => song.SpotifyTrackId));
         Saved = step.Progress;
-        return Task.FromResult(true);
+        return Task.FromResult(SaveResult.Saved);
     }
 }

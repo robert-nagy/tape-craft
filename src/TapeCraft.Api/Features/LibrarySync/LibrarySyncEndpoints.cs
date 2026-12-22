@@ -38,6 +38,7 @@ public static class LibrarySyncEndpoints
         return outcome.Result switch
         {
             SyncResult.Saved => Results.Ok(SyncStatusResponse.From(outcome.Progress!)),
+            SyncResult.ListenerGone => Results.Unauthorized(),
             SyncResult.Busy => Problems.Create(
                 StatusCodes.Status409Conflict, "sync_busy", "This library is already being synced."),
             SyncResult.OutOfDate => Problems.Create(

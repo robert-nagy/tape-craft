@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using Npgsql;
 using TapeCraft.Api.Infrastructure.Spotify;
 using TapeCraft.Domain;
+using TapeCraft.DomainLogic.LibrarySync;
 using TapeCraft.UnitTests.Web;
 
 namespace TapeCraft.UnitTests.LibrarySync;
@@ -167,6 +168,16 @@ public sealed class LibrarySyncHttpTests : IAsyncLifetime
 
         page.SetResult(Songs.Page(1, 0, 1));
         Assert.Equal(HttpStatusCode.OK, (await running).Status);
+    }
+
+    [Fact]
+    public async Task What_happens_while_Spotify_answers_is_noticed_when_the_page_is_saved()
+    {
+        _app.Library.SaveAnswer = SaveResult.OutOfDate;
+        AssertProblem(await Post(Body("start", Nothing)), HttpStatusCode.Conflict, "sync_out_of_date");
+
+        _app.Library.SaveAnswer = SaveResult.ListenerGone;
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Post(Body("start", Nothing))).Status);
     }
 
     [Fact]

@@ -1,6 +1,6 @@
 namespace TapeCraft.Domain;
 
-/// <summary>A track from a listener's Liked Songs. Library sync (#4) adds its columns.</summary>
+/// <summary>A track from a listener's Liked Songs, with the five details TapeCraft keeps about it.</summary>
 public sealed class Track
 {
     public Guid Id { get; private set; } = Guid.CreateVersion7();

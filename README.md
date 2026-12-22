@@ -140,7 +140,7 @@ Code that reads from Spotify as a listener uses `ISpotifyWebApi`. It copes with 
 | 429 | Nothing is sent to that Spotify host until `Retry-After` has passed. A wait over 60 seconds, or a sixth limit for one request, is reported instead |
 | 5xx | Up to 3 attempts, with a random wait of at most 1 and then 2 seconds, then the failure is reported. A sign-in's code exchange is not repeated, because a code works once |
 
-Each attempt has 10 seconds; a network failure or timeout is reported at once. Sign-in's requests wait and retry the same way. A bulk read uses `ReadPagesAsync`, which hands over each page with the offset to continue from, so that a sync that stopped does not start over. The refresh lock and the remembered rate limits live in memory, so run one instance of the app.
+Each attempt has 10 seconds; a network failure or timeout is reported at once. Sign-in's requests wait and retry the same way. The library sync reads a single page for each request with `GetAsync` and continues from the offset it saved. A read that runs within one call uses `ReadPagesAsync`, which hands over each page with the offset to continue from. The refresh lock and the remembered rate limits live in memory, so run one instance of the app.
 
 ### Health check
 
@@ -150,9 +150,9 @@ Each attempt has 10 seconds; a network failure or timeout is reported at once. S
 
 | Command | Runs | Needs |
 | --- | --- | --- |
-| `npm test` | frontend tests (Vitest), then backend unit and architecture tests (xUnit), including sign-in and the Spotify client against a fake Spotify, and deletion against a fake database | |
-| `npm run test:integration` | migrations, health check, shutdown, stored sign-ins, token encryption and refresh, resuming a stand-in sync, data deletion, and the container image, against a throwaway PostgreSQL | Docker |
-| `npm run test:e2e` | landing page, installability, offline page, the sign-in redirect and errors, and the "Delete my data" dialog in Chromium, against the published app (Spotify's page, and the signed-in answers, are stubbed) | the .NET SDK, and `npx playwright install chromium` once |
+| `npm test` | frontend tests (Vitest), then backend unit and architecture tests (xUnit), including sign-in and the Spotify client against a fake Spotify, deletion, and the library sync against a fake database | |
+| `npm run test:integration` | migrations, health check, shutdown, stored sign-ins, token encryption and refresh, the library sync, resuming a stand-in read, data deletion, and the container image, against a throwaway PostgreSQL | Docker |
+| `npm run test:e2e` | landing page, installability, offline page, the sign-in redirect and errors, the "Delete my data" dialog and starting a sync in Chromium, against the published app (Spotify's page, and the signed-in answers, are stubbed) | the .NET SDK, and `npx playwright install chromium` once |
 
 ### Container
 

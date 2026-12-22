@@ -39,7 +39,8 @@ public sealed class LibrarySyncService(ILibrarySyncStore store, ILikedSongsReade
 
         // A changed library is saved too, so that it is still known after a reload.
         var saved = await store.SaveAsync(new SyncStep(progress, revision, startsOver, songs), cancellationToken);
-        if (!saved) return new SyncOutcome(SyncResult.OutOfDate);
+        if (saved == SaveResult.OutOfDate) return new SyncOutcome(SyncResult.OutOfDate);
+        if (saved == SaveResult.ListenerGone) return new SyncOutcome(SyncResult.ListenerGone);
 
         return verdict == PageVerdict.LibraryChanged
             ? new SyncOutcome(SyncResult.LibraryChanged)

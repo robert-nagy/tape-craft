@@ -15,9 +15,18 @@ public interface ILibrarySyncStore
     /// Saves one step, all or nothing. A complete sync also replaces the library: new songs are added, songs that
     /// were not read are removed, and the others are left untouched.
     /// </summary>
-    /// <returns>False, with nothing saved, when the progress moved on from
-    /// <see cref="SyncStep.ExpectedRevision"/> or the listener is gone.</returns>
-    Task<bool> SaveAsync(SyncStep step, CancellationToken cancellationToken);
+    Task<SaveResult> SaveAsync(SyncStep step, CancellationToken cancellationToken);
+}
+
+public enum SaveResult
+{
+    Saved,
+
+    /// <summary>The progress moved on from <see cref="SyncStep.ExpectedRevision"/>; nothing was saved.</summary>
+    OutOfDate,
+
+    /// <summary>The listener was deleted in the meantime; nothing was saved.</summary>
+    ListenerGone,
 }
 
 /// <param name="Progress">The progress after the step.</param>

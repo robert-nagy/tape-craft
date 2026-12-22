@@ -14,17 +14,17 @@ public sealed class EfLibrarySyncStore(TapeCraftDbContext db) : ILibrarySyncStor
             .Select(item => item.SpotifyTrackId)
             .ToHashSetAsync(cancellationToken);
 
-    public async Task<bool> SaveAsync(SyncStep step, CancellationToken cancellationToken)
+    public async Task<SaveResult> SaveAsync(SyncStep step, CancellationToken cancellationToken)
     {
         var userId = step.Progress.UserId;
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
         // The listener's row stays locked until the commit, so that steps and a deletion take turns.
         var owner = await db.Users.FromSql($"SELECT * FROM users WHERE id = {userId} FOR UPDATE").SingleOrDefaultAsync(cancellationToken);
-        if (owner is null) return false;
+        if (owner is null) return SaveResult.ListenerGone;
 
         var stored = await db.LibrarySyncs.SingleOrDefaultAsync(sync => sync.UserId == userId, cancellationToken);
-        if ((stored?.Revision ?? Guid.Empty) != step.ExpectedRevision) return false;
+        if ((stored?.Revision ?? Guid.Empty) != step.ExpectedRevision) return SaveResult.OutOfDate;
 
         if (step.StartsOver) await ItemsOf(userId).ExecuteDeleteAsync(cancellationToken);
 
@@ -37,7 +37,8 @@ public sealed class EfLibrarySyncStore(TapeCraftDbContext db) : ILibrarySyncStor
         if (step.Progress.Phase == SyncPhase.Complete) await PublishAsync(userId, step.Progress.NextOffset, cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
-        return true;
+
+        return SaveResult.Saved;
     }
 
     private IQueryable<LibrarySyncItem> ItemsOf(Guid userId) => db.LibrarySyncItems.Where(item => item.UserId == userId);

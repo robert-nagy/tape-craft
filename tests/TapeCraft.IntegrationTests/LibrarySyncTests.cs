@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using TapeCraft.Api.Infrastructure.Persistence;
 using TapeCraft.Domain;
+using TapeCraft.DomainLogic.LibrarySync;
 using Testcontainers.PostgreSql;
 
 namespace TapeCraft.IntegrationTests;
@@ -182,5 +183,30 @@ public sealed class LibrarySyncTests : IAsyncLifetime
 
         await AssertProblem(browser.GetAsync("/api/library/sync", Cancel), HttpStatusCode.ServiceUnavailable, "storage_unavailable");
         await AssertProblem(Post(browser, "start", Guid.Empty), HttpStatusCode.ServiceUnavailable, "storage_unavailable");
+    }
+
+    private async Task<SaveResult> Save(SyncStep step)
+    {
+        await using var scope = _app.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ILibrarySyncStore>().SaveAsync(step, Cancel);
+    }
+
+    [Fact]
+    public async Task A_step_made_from_older_progress_or_for_a_deleted_listener_is_not_saved()
+    {
+        using var browser = await SignIn();
+        var published = await Saved(Post(browser, "start", Guid.Empty));
+        var before = await Tracks();
+        var progress = SyncProgress.NotStarted(before[0].UserId);
+        progress.StartOver();
+        var page = progress.Read(new LikedSongsPage(1, [new LikedSongEntry("late", "Late", 1000, ["Artist"], "Album")]), new HashSet<string>());
+
+        Assert.Equal(SaveResult.OutOfDate, await Save(new SyncStep(progress, Guid.NewGuid(), StartsOver: true, page.Songs)));
+        Assert.Equal(published, await Reload(browser));
+        Assert.Equal(before.Select(track => track.Id), (await Tracks()).Select(track => track.Id));
+
+        await browser.DeleteAsync("/api/my-data", Cancel);
+        Assert.Equal(SaveResult.ListenerGone, await Save(new SyncStep(progress, published.Revision, StartsOver: true, page.Songs)));
+        Assert.Empty(await Tracks());
     }
 }

@@ -22,6 +22,9 @@ public enum SyncResult
     /// <summary>The request was made from progress that is no longer current.</summary>
     OutOfDate,
 
+    /// <summary>The listener deleted their data in the meantime; nothing was saved.</summary>
+    ListenerGone,
+
     /// <summary>The library changed while it was read; only starting over helps.</summary>
     LibraryChanged,
 

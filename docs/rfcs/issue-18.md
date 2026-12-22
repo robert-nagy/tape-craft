@@ -99,6 +99,8 @@ Found when the design was checked against the code. The maintainer accepted thes
 - States the screen table leaves out: while the session or progress loads, or cannot be read, the tape shows with the existing message. A library that changed offers only "Start over". An empty library shows the blank tape and says that no Liked Songs were found. A failed log-out or song page says so.
 - Reduced motion is tested end to end, because the frontend tests do not apply CSS.
 - `offline.html` keeps its centred layout through a class of its own, because it shares `styles.css`.
+- The confirmations after deleting the data and after logging out show in a toast at the bottom centre. It closes after 5 seconds, or earlier with its close button, and waits while it is hovered or focused. An ended session and errors stay on the page. Asked for by the maintainer while testing.
+- The cassette keeps its size when a sync starts or ends: the room for the pencil is always kept, and the pencil slides in and out.
 
 ## Test plan
 

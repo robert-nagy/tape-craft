@@ -1,4 +1,5 @@
 using TapeCraft.DomainLogic.DeleteMyData;
+using TapeCraft.DomainLogic.LibrarySongs;
 using TapeCraft.DomainLogic.LibrarySync;
 using TapeCraft.DomainLogic.SignIn;
 
@@ -13,6 +14,7 @@ public static class DomainLogicSetup
         services.AddScoped<DeleteMyDataService>();
         services.AddScoped<LibrarySyncService>();
         services.AddSingleton<SyncGate>();
+        services.AddScoped<LibrarySongsService>();
 
         return services;
     }

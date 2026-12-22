@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Npgsql;
 using TapeCraft.DomainLogic.DeleteMyData;
+using TapeCraft.DomainLogic.LibrarySongs;
 using TapeCraft.DomainLogic.LibrarySync;
 using TapeCraft.DomainLogic.SignIn;
 
@@ -17,6 +18,7 @@ public static class PersistenceSetup
         services.AddScoped<ISignInStore, EfSignInStore>();
         services.AddScoped<IDataDeletionStore, EfDataDeletionStore>();
         services.AddScoped<ILibrarySyncStore, EfLibrarySyncStore>();
+        services.AddScoped<ILibrarySongsStore, EfLibrarySongsStore>();
         services.AddScoped<IListenerLookup, EfListenerLookup>();
         services.AddSingleton<ISpotifyTokenStore, EfSpotifyTokenStore>();
         services.AddSingleton(TimeProvider.System);

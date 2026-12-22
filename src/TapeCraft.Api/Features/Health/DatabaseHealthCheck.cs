@@ -27,6 +27,7 @@ public sealed class DatabaseHealthCheck(IDatabaseProbe probe, ILogger<DatabaseHe
                 _pending = started;
                 started.ContinueWith(_ => Clear(started), TaskScheduler.Default);
             }
+
             check = _pending;
         }
 

@@ -34,6 +34,7 @@ public sealed class LibrarySyncTests : IAsyncLifetime
                 Offsets.Add(offset);
                 body = new { total = Songs.Length, items = Songs.Skip(offset).Take(50).Select(id => new { track = new { id, name = id, duration_ms = 1000, artists = new[] { new { name = "Artist" } }, album = new { name = "Album" } } }) };
             }
+
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(body) });
         }
     }

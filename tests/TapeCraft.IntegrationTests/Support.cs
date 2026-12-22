@@ -116,11 +116,13 @@ public sealed class AppProcess : IAsyncDisposable
             keys = Directory.CreateTempSubdirectory("tape-craft-keys-").FullName;
             foreach (var (name, value) in SignInSettings.For(keys)) info.Environment[name] = value;
         }
+
         foreach (var (name, value) in environment ?? new Dictionary<string, string?>())
         {
             if (value is null) info.Environment.Remove(name);
             else info.Environment[name] = value;
         }
+
         return new AppProcess(Process.Start(info)!) { Port = port, _keys = keys };
     }
 
@@ -139,8 +141,10 @@ public sealed class AppProcess : IAsyncDisposable
             }
             catch (HttpRequestException) { }
             catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested) { }
+
             await Task.Delay(100, cancellationToken);
         }
+
         await app.DisposeAsync();
         throw new InvalidOperationException("The app did not start:\n" + app.Output);
     }

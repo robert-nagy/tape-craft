@@ -1,0 +1,9 @@
+root = true
+
+[*.cs]
+# A closing brace is followed by an empty line, unless another brace or a continuation such as else follows.
+dotnet_style_allow_statement_immediately_after_block_experimental = false
+dotnet_diagnostic.IDE2003.severity = warning
+
+[**/Migrations/*.cs]
+generated_code = true

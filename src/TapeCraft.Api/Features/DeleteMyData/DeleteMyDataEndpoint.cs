@@ -17,12 +17,14 @@ public static class DeleteMyDataEndpoint
     {
         // Only DELETE: another site cannot send it with the session cookie (SameSite=Lax, and no CORS).
         endpoints.MapDelete(Path, Delete).RequireAuthorization();
+
         return endpoints;
     }
 
     private static async Task<IResult> Delete(HttpContext context, DeleteMyDataService service, ILoggerFactory logs)
     {
         if (context.User.ListenerId() is not { } listenerId) return Results.Unauthorized();
+
         try
         {
             await service.DeleteAsync(listenerId);
@@ -32,7 +34,9 @@ public static class DeleteMyDataEndpoint
             logs.CreateLogger(typeof(DeleteMyDataEndpoint)).LogError(failure, "Deleting a listener's data failed");
             return Results.StatusCode(StatusCodes.Status500InternalServerError);
         }
+
         await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+
         return Results.NoContent();
     }
 }

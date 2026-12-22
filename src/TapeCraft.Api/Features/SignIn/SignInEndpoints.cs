@@ -19,6 +19,7 @@ public static class SignInEndpoints
         endpoints.MapGet(StartPath, Start);
         endpoints.MapGet(SignInConfig.CallbackPath, Callback);
         endpoints.MapGet(SessionPath, CurrentSession);
+
         return endpoints;
     }
 
@@ -27,6 +28,7 @@ public static class SignInEndpoints
         var attempt = SignInAttempt.Start();
         context.Response.Cookies.Append(SignInAttempt.CookieName, attempt.Protect(protection), SignInAttempt.CookieOptions());
         NoStore(context);
+
         return Results.Redirect(service.AuthorizeUri(attempt.State, attempt.CodeChallenge).ToString());
     }
 
@@ -35,6 +37,7 @@ public static class SignInEndpoints
         string? code, string? state, string? error)
     {
         NoStore(context);
+
         // An attempt is used once, whatever happens next.
         var attempt = SignInAttempt.Unprotect(protection, context.Request.Cookies[SignInAttempt.CookieName]);
         context.Response.Cookies.Delete(SignInAttempt.CookieName, SignInAttempt.CookieOptions());
@@ -46,6 +49,7 @@ public static class SignInEndpoints
             log.LogWarning("Refused a Spotify sign-in: {Reason}", attempt is null ? "no sign-in in progress in this browser" : "the state does not match");
             return Results.Redirect(Failed);
         }
+
         if (!string.IsNullOrEmpty(error)) return Results.Redirect(Denied);
         if (string.IsNullOrEmpty(code)) return Results.Redirect(Failed);
 
@@ -58,6 +62,7 @@ public static class SignInEndpoints
                 [new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()), new Claim(ClaimTypes.Name, user.DisplayName ?? user.SpotifyUserId)],
                 CookieAuthenticationDefaults.AuthenticationScheme);
             await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
+
             return Results.Redirect("/");
         }
         catch (Exception failure) when (!context.RequestAborted.IsCancellationRequested)
@@ -74,6 +79,7 @@ public static class SignInEndpoints
     {
         NoStore(context);
         var user = context.User;
+
         return user.Identity?.IsAuthenticated == true
             ? Results.Json(new { signedIn = true, name = user.FindFirstValue(ClaimTypes.Name) })
             : Results.Json(new { signedIn = false });

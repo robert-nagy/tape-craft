@@ -169,6 +169,7 @@ public sealed class SpotifyHarness
             }
             else await Task.Delay(1, TestContext.Current.CancellationToken);
         }
+
         while (Time.Waits.Reader.TryRead(out var wait)) waits.Add(wait);
         await work;
         return waits;

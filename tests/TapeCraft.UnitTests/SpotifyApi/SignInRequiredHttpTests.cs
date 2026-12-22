@@ -35,6 +35,7 @@ public sealed class SignInRequiredHttpTests
                     await rest(context);
                     return;
                 }
+
                 var userId = Guid.Parse(context.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
                 tokens.Put(userId);
                 var api = context.RequestServices.GetRequiredService<ISpotifyWebApi>();

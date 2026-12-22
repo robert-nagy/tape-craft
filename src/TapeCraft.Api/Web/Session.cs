@@ -84,6 +84,7 @@ public static class Session
             context.RejectPrincipal();
             return;
         }
+
         var listeners = context.HttpContext.RequestServices.GetRequiredService<IListenerLookup>();
         if (context.Principal?.ListenerId() is { } id && await listeners.ExistsAsync(id, context.HttpContext.RequestAborted)) return;
         context.RejectPrincipal();

@@ -76,6 +76,7 @@ public sealed class DatabaseHealthCheckTests
             await Check();
             await Task.Delay(10, TestContext.Current.CancellationToken);
         }
+
         Assert.Equal(2, _probe.Calls);
     }
 

@@ -3,6 +3,7 @@ using TapeCraft.Api;
 using TapeCraft.Api.Infrastructure.Persistence;
 using TapeCraft.Api.Infrastructure.Spotify;
 using TapeCraft.Domain;
+using TapeCraft.DomainLogic.SignIn;
 
 namespace TapeCraft.UnitTests.SignIn;
 

@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.WebUtilities;
 using TapeCraft.Domain;
+using TapeCraft.DomainLogic.SignIn;
 
 namespace TapeCraft.Api.Infrastructure.Spotify;
 

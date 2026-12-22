@@ -1,3 +1,5 @@
+using TapeCraft.DomainLogic.SignIn;
+
 namespace TapeCraft.Api.Infrastructure.Spotify;
 
 public static class SpotifySetup

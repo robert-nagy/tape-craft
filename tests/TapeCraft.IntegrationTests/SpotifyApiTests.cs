@@ -9,6 +9,7 @@ using TapeCraft.Api.Infrastructure.Persistence;
 using TapeCraft.Api.Infrastructure.Spotify;
 using TapeCraft.Domain;
 using Testcontainers.PostgreSql;
+using TapeCraft.DomainLogic.SignIn;
 
 namespace TapeCraft.IntegrationTests;
 

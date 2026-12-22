@@ -7,6 +7,8 @@ using TapeCraft.Api.Infrastructure.Persistence;
 using TapeCraft.Api.Infrastructure.Spotify;
 using TapeCraft.UnitTests.DeleteMyData;
 using TapeCraft.UnitTests.SignIn;
+using TapeCraft.DomainLogic.DeleteMyData;
+using TapeCraft.DomainLogic.SignIn;
 
 namespace TapeCraft.UnitTests.Web;
 

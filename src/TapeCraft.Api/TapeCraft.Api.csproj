@@ -6,6 +6,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\TapeCraft.Domain\TapeCraft.Domain.csproj" />
+    <ProjectReference Include="..\TapeCraft.DomainLogic\TapeCraft.DomainLogic.csproj" />
   </ItemGroup>
 
   <!-- The React frontend in web/ builds into wwwroot. Pass -p:SkipFrontend=true when wwwroot is already built (the container image does). -->

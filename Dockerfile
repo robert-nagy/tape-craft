@@ -12,6 +12,7 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS api
 WORKDIR /src
 COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/TapeCraft.Domain/TapeCraft.Domain.csproj src/TapeCraft.Domain/
+COPY src/TapeCraft.DomainLogic/TapeCraft.DomainLogic.csproj src/TapeCraft.DomainLogic/
 COPY src/TapeCraft.Api/TapeCraft.Api.csproj src/TapeCraft.Api/
 RUN dotnet restore src/TapeCraft.Api/TapeCraft.Api.csproj
 COPY src src

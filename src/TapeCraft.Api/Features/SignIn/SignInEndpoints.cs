@@ -2,8 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
-using TapeCraft.Api.Infrastructure.Persistence;
-using TapeCraft.Api.Infrastructure.Spotify;
+using TapeCraft.DomainLogic.SignIn;
 
 namespace TapeCraft.Api.Features.SignIn;
 
@@ -23,17 +22,17 @@ public static class SignInEndpoints
         return endpoints;
     }
 
-    private static IResult Start(HttpContext context, ISpotify spotify, IDataProtectionProvider protection)
+    private static IResult Start(HttpContext context, SignInService service, IDataProtectionProvider protection)
     {
         var attempt = SignInAttempt.Start();
         context.Response.Cookies.Append(SignInAttempt.CookieName, attempt.Protect(protection), SignInAttempt.CookieOptions());
         NoStore(context);
-        return Results.Redirect(spotify.AuthorizeUri(attempt.State, attempt.CodeChallenge).ToString());
+        return Results.Redirect(service.AuthorizeUri(attempt.State, attempt.CodeChallenge).ToString());
     }
 
     private static async Task<IResult> Callback(
-        HttpContext context, ISpotify spotify, ISignInStore store, IDataProtectionProvider protection, TimeProvider time,
-        ILoggerFactory logs, string? code, string? state, string? error)
+        HttpContext context, SignInService service, IDataProtectionProvider protection, ILoggerFactory logs,
+        string? code, string? state, string? error)
     {
         NoStore(context);
         // An attempt is used once, whatever happens next.
@@ -52,10 +51,7 @@ public static class SignInEndpoints
 
         try
         {
-            var cancellation = context.RequestAborted;
-            var grant = await spotify.ExchangeCodeAsync(code, attempt.CodeVerifier, cancellation);
-            var profile = await spotify.GetProfileAsync(grant.AccessToken, cancellation);
-            var user = await store.SaveSignInAsync(profile, grant, time.GetUtcNow(), cancellation);
+            var user = await service.SignInAsync(code, attempt.CodeVerifier, context.RequestAborted);
 
             // The session holds who the listener is, never a Spotify token.
             var identity = new ClaimsIdentity(

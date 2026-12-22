@@ -19,6 +19,7 @@ if (migrating) builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database
 builder.Services.AddSingleton(provider => AppConfig.Load(provider.GetRequiredService<IConfiguration>()));
 builder.Services.AddSingleton(provider => SignInConfig.Load(provider.GetRequiredService<IConfiguration>()));
 builder.Services.AddPersistence();
+builder.Services.AddDomainLogic();
 // Migrations store no tokens, so they need neither the key ring nor its settings.
 if (migrating) builder.Services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
 else builder.Services.AddDataProtectionKeys();

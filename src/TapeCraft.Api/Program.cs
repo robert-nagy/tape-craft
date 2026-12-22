@@ -62,6 +62,8 @@ app.UseSecurityHeaders();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseBadRequestDetails();
+// Before authentication, which looks the listener up.
+app.UseStorageFailure();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseSpotifyFailure();

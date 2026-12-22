@@ -27,6 +27,12 @@ public enum SyncResult
 
     /// <summary>Spotify's page cannot be used; nothing was saved.</summary>
     PageUnusable,
+
+    /// <summary>The page holds a track Spotify gives no ID for; nothing was saved.</summary>
+    TrackUnsupported,
+
+    /// <summary>The library holds more songs than TapeCraft keeps; nothing was saved.</summary>
+    LibraryTooLarge,
 }
 
 /// <param name="Progress">The saved progress; null unless the page was saved.</param>

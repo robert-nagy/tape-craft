@@ -14,16 +14,16 @@ public sealed class SpotifyLikedSongsReader(ISpotifyWebApi spotify) : ILikedSong
         return new LikedSongsPage(page.Total, page.Items?.Select(ToEntry).ToArray());
     }
 
-    private static LikedSongEntry ToEntry(SavedItem item) => new(
+    private static LikedSongEntry? ToEntry(SavedItem? item) => item is null ? null : new LikedSongEntry(
         item.Track?.Id, item.Track?.Name, item.Track?.DurationMs,
-        item.Track?.Artists?.Select(artist => artist.Name).ToArray(), item.Track?.Album?.Name);
+        item.Track?.Artists?.Select(artist => artist?.Name).ToArray(), item.Track?.Album?.Name);
 
-    private sealed record SavedPage(int? Total, SavedItem[]? Items);
+    private sealed record SavedPage(int? Total, SavedItem?[]? Items);
 
     private sealed record SavedItem(SavedTrack? Track);
 
     private sealed record SavedTrack(
-        string? Id, string? Name, [property: JsonPropertyName("duration_ms")] int DurationMs, SavedArtist[]? Artists, SavedAlbum? Album);
+        string? Id, string? Name, [property: JsonPropertyName("duration_ms")] int? DurationMs, SavedArtist?[]? Artists, SavedAlbum? Album);
 
     private sealed record SavedArtist(string? Name);
 

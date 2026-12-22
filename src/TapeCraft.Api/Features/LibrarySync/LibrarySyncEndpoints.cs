@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using TapeCraft.Api.Web;
+using TapeCraft.Domain;
 using TapeCraft.DomainLogic.LibrarySync;
 
 namespace TapeCraft.Api.Features.LibrarySync;
@@ -12,7 +13,7 @@ public static class LibrarySyncEndpoints
     public static IEndpointRouteBuilder MapLibrarySyncEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet(Path, GetStatus).RequireAuthorization();
-        endpoints.MapPost(Path, SyncPage).RequireAuthorization();
+        endpoints.MapPost(Path, SyncPage).RequireAuthorization().RequireSameOrigin();
 
         return endpoints;
     }
@@ -31,17 +32,25 @@ public static class LibrarySyncEndpoints
     {
         context.Response.Headers.CacheControl = "no-store";
         if (context.User.ListenerId() is not { } listenerId) return Results.Unauthorized();
-        if (context.Request.Headers.Origin.Count > 0 &&
-            !string.Equals(context.Request.Headers.Origin, $"{context.Request.Scheme}://{context.Request.Host}", StringComparison.OrdinalIgnoreCase))
-            return Results.Forbid();
 
         var outcome = await service.SyncPageAsync(listenerId, request.ToAction(), request.Revision!.Value, context.RequestAborted);
 
-        return outcome switch
+        return outcome.Result switch
         {
-            { Result: SyncResult.Saved, Progress: { } progress } => Results.Ok(SyncStatusResponse.From(progress)),
-            { Result: SyncResult.PageUnusable } => Results.StatusCode(StatusCodes.Status502BadGateway),
-            _ => Results.Conflict(),
+            SyncResult.Saved => Results.Ok(SyncStatusResponse.From(outcome.Progress!)),
+            SyncResult.Busy => Problems.Create(
+                StatusCodes.Status409Conflict, "sync_busy", "This library is already being synced."),
+            SyncResult.OutOfDate => Problems.Create(
+                StatusCodes.Status409Conflict, "sync_out_of_date", "The sync moved on since this page was loaded."),
+            SyncResult.LibraryChanged => Problems.Create(
+                StatusCodes.Status409Conflict, "library_changed", "The library changed during the sync. Start over."),
+            SyncResult.PageUnusable => Problems.Create(
+                StatusCodes.Status502BadGateway, "spotify_page_unusable", "Spotify sent an incomplete list of songs."),
+            SyncResult.TrackUnsupported => Problems.Create(
+                StatusCodes.Status502BadGateway, "track_unsupported", "The library holds a track that Spotify does not identify."),
+            SyncResult.LibraryTooLarge => Problems.Create(
+                StatusCodes.Status502BadGateway, "library_too_large", $"The library holds more than {SyncProgress.MaxSongs} songs."),
+            _ => throw new InvalidOperationException($"No answer for {outcome.Result}"),
         };
     }
 }

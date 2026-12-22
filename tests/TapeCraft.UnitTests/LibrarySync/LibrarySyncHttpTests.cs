@@ -1,9 +1,13 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
+using Npgsql;
+using TapeCraft.Api.Infrastructure.Spotify;
+using TapeCraft.Domain;
 using TapeCraft.UnitTests.Web;
 
 namespace TapeCraft.UnitTests.LibrarySync;
@@ -103,5 +107,123 @@ public sealed class LibrarySyncHttpTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.GetAsync(Path, Cancel)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.PostAsync(Path, new StringContent(Body("start", Nothing), Encoding.UTF8, "application/json"), Cancel)).StatusCode);
         Assert.Empty(_app.Library.Offsets);
+    }
+
+    [Theory]
+    [InlineData("same-origin", null, HttpStatusCode.OK)]
+    // Behind a TLS proxy the app itself sees another scheme and host than the browser does.
+    [InlineData("same-origin", "https://tapecraft.example", HttpStatusCode.OK)]
+    [InlineData("none", null, HttpStatusCode.OK)]
+    [InlineData("same-site", "https://localhost", HttpStatusCode.Forbidden)]
+    [InlineData("cross-site", "https://evil.example", HttpStatusCode.Forbidden)]
+    // An older browser sends only Origin, which must be the public address of the app.
+    [InlineData(null, "https://localhost", HttpStatusCode.OK)]
+    [InlineData(null, "https://evil.example", HttpStatusCode.Forbidden)]
+    [InlineData(null, "null", HttpStatusCode.Forbidden)]
+    [InlineData(null, null, HttpStatusCode.OK)]
+    public async Task Only_the_apps_own_pages_can_sync(string? fetchSite, string? origin, HttpStatusCode expected)
+    {
+        var headers = new List<(string, string)>();
+        if (fetchSite is not null) headers.Add(("Sec-Fetch-Site", fetchSite));
+        if (origin is not null) headers.Add(("Origin", origin));
+
+        var answer = await Post(Body("start", Nothing), headers: [.. headers]);
+
+        Assert.Equal(expected, answer.Status);
+        if (expected == HttpStatusCode.OK) return;
+        Assert.Equal("foreign_origin", answer.Body.GetProperty("code").GetString());
+        Assert.Empty(_app.Library.Offsets);
+    }
+
+    [Fact]
+    public async Task A_library_that_shrank_below_the_saved_songs_asks_for_a_restart()
+    {
+        var first = await Post(Body("start", Nothing));
+        var second = await Post(Body("continue", first.Body.GetProperty("revision").GetGuid()));
+        _app.Library.Read = _ => Task.FromResult(new LikedSongsPage(90, []));
+
+        var third = await Post(Body("continue", second.Body.GetProperty("revision").GetGuid()));
+
+        AssertProblem(third, HttpStatusCode.Conflict, "library_changed");
+        Assert.Equal((SyncPhase.RestartRequired, 100), (_app.Library.Saved!.Phase, _app.Library.Saved.NextOffset));
+
+        // Starting over from the reloaded status works.
+        _app.Library.Read = offset => Task.FromResult(Songs.Page(40, offset, 40));
+        Assert.Equal(HttpStatusCode.OK, (await Post(Body("start", _app.Library.Saved.Revision))).Status);
+    }
+
+    [Fact]
+    public async Task An_outdated_revision_and_a_second_request_have_their_own_codes()
+    {
+        AssertProblem(await Post(Body("start", Guid.NewGuid())), HttpStatusCode.Conflict, "sync_out_of_date");
+        AssertProblem(await Post(Body("continue", Nothing)), HttpStatusCode.Conflict, "sync_out_of_date");
+        Assert.Empty(_app.Library.Offsets);
+
+        var page = new TaskCompletionSource<LikedSongsPage>();
+        _app.Library.Read = _ => page.Task;
+        var running = Post(Body("start", Nothing));
+        while (_app.Library.Offsets.Count == 0) await Task.Delay(5, Cancel);
+        AssertProblem(await Post(Body("start", Nothing)), HttpStatusCode.Conflict, "sync_busy");
+
+        page.SetResult(Songs.Page(1, 0, 1));
+        Assert.Equal(HttpStatusCode.OK, (await running).Status);
+    }
+
+    [Fact]
+    public async Task A_page_that_cannot_be_used_says_why_and_saves_nothing()
+    {
+        foreach (var (page, code) in new[]
+        {
+            (new LikedSongsPage(1, [null]), "spotify_page_unusable"),
+            (new LikedSongsPage(1, [Songs.Entry("a") with { DurationMs = null }]), "spotify_page_unusable"),
+            (new LikedSongsPage(1, [Songs.Entry("a") with { SpotifyTrackId = null }]), "track_unsupported"),
+            (new LikedSongsPage(10_001, []), "library_too_large"),
+        })
+        {
+            _app.Library.Read = _ => Task.FromResult(page);
+            AssertProblem(await Post(Body("start", Nothing)), HttpStatusCode.BadGateway, code);
+            Assert.Null(_app.Library.Saved);
+        }
+    }
+
+    [Fact]
+    public async Task Spotifys_failures_have_their_own_answers()
+    {
+        _app.Library.Read = _ => Task.FromException<LikedSongsPage>(new SpotifyRateLimitedException(TimeSpan.FromSeconds(29.2)));
+        var limited = await Post(Body("start", Nothing));
+        AssertProblem(limited, HttpStatusCode.TooManyRequests, "spotify_rate_limited");
+        Assert.Equal(TimeSpan.FromSeconds(30), limited.Response.Headers.RetryAfter?.Delta);
+
+        _app.Library.Read = _ => Task.FromException<LikedSongsPage>(new SpotifyException("secret detail"));
+        AssertProblem(await Post(Body("start", Nothing)), HttpStatusCode.BadGateway, "spotify_failed");
+    }
+
+    /// <summary>How EF Core reports a server it cannot reach.</summary>
+    private static InvalidOperationException Unreachable() =>
+        new("secret detail", new NpgsqlException("secret detail", new SocketException()));
+
+    [Fact]
+    public async Task An_unreachable_database_is_a_temporary_failure()
+    {
+        _app.Library.StoreFailure = Unreachable();
+        AssertProblem(await Post(Body("start", Nothing)), HttpStatusCode.ServiceUnavailable, "storage_unavailable");
+        using var status = await _browser.GetAsync(Path, Cancel);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, status.StatusCode);
+    }
+
+    [Fact]
+    public async Task So_is_a_database_that_cannot_check_the_session()
+    {
+        _app.Accounts.LookupFailure = Unreachable();
+        AssertProblem(await Post(Body("start", Nothing)), HttpStatusCode.ServiceUnavailable, "storage_unavailable");
+        Assert.Empty(_app.Library.Offsets);
+    }
+
+    private static void AssertProblem((HttpStatusCode Status, JsonElement Body, HttpResponseMessage Response) answer, HttpStatusCode status, string code)
+    {
+        Assert.Equal(status, answer.Status);
+        Assert.Equal(code, answer.Body.ValueKind == JsonValueKind.Object ? answer.Body.GetProperty("code").GetString() : "no body");
+        Assert.NotEmpty(answer.Body.GetProperty("detail").GetString()!);
+        Assert.DoesNotContain("secret", answer.Body.ToString());
     }
 }

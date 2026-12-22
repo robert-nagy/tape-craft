@@ -24,6 +24,12 @@ public enum PageVerdict
     /// <summary>The library changed since the earlier pages were read.</summary>
     LibraryChanged,
 
+    /// <summary>The library holds more than <see cref="SyncProgress.MaxSongs"/> songs.</summary>
+    LibraryTooLarge,
+
+    /// <summary>The page holds a track Spotify gives no ID for, such as a local file.</summary>
+    TrackUnsupported,
+
     /// <summary>The page is incomplete or contradicts itself.</summary>
     Unusable,
 }
@@ -65,20 +71,27 @@ public sealed class SyncProgress
 
     /// <summary>
     /// Decides what <paramref name="page"/>, read at <see cref="NextOffset"/>, means, and moves on accordingly.
-    /// An unusable page changes nothing.
+    /// A page that is neither accepted nor a sign of a changed library changes nothing.
     /// </summary>
     /// <param name="alreadyRead">The track IDs of the pages saved so far.</param>
     public PageResult Read(LikedSongsPage page, IReadOnlySet<string> alreadyRead)
     {
-        if (page is not { Total: { } total, Entries: { } entries } || total is < 0 or > MaxSongs) return Rejected(PageVerdict.Unusable);
-        if (NextOffset > total || entries.Count != Math.Min(PageSize, total - NextOffset)) return Rejected(PageVerdict.Unusable);
+        if (page is not { Total: { } total and >= 0, Entries: { } entries }) return Rejected(PageVerdict.Unusable);
+
+        // A changed library explains a page that does not fit, so this comes before the page's own checks.
+        if (Total is { } known && known != total) return Changed();
+        if (alreadyRead.Count != NextOffset) return Changed();
+
+        if (total > MaxSongs) return Rejected(PageVerdict.LibraryTooLarge);
+        if (entries.Count != Math.Min(PageSize, total - NextOffset)) return Rejected(PageVerdict.Unusable);
+        if (entries.Any(entry => entry is not null && string.IsNullOrWhiteSpace(entry.SpotifyTrackId))) return Rejected(PageVerdict.TrackUnsupported);
 
         var songs = entries.Select(ToSong).OfType<LibrarySong>().ToArray();
         if (songs.Length != entries.Count) return Rejected(PageVerdict.Unusable);
-        if (songs.DistinctBy(song => song.SpotifyTrackId).Count() != songs.Length) return Rejected(PageVerdict.Unusable);
 
-        if (Total is { } known && known != total) return Changed();
-        if (songs.Any(song => alreadyRead.Contains(song.SpotifyTrackId))) return Changed();
+        // Songs move to another position when others are liked or unliked, and then show up twice.
+        var ids = songs.Select(song => song.SpotifyTrackId).ToHashSet();
+        if (ids.Count != songs.Length || ids.Overlaps(alreadyRead)) return Changed();
 
         Total = total;
         NextOffset += songs.Length;

@@ -60,6 +60,30 @@ public sealed class SyncProgressTests
         Assert.Equal(SyncPhase.RestartRequired, shifted.Phase);
     }
 
+    [Fact]
+    public void Every_sign_of_a_changed_library_requires_a_restart()
+    {
+        var shrunk = At(100, of: 120);
+        Assert.Equal(PageVerdict.LibraryChanged, shrunk.Read(new LikedSongsPage(90, []), Songs.Ids(0, 100)).Verdict);
+        Assert.Equal(SyncPhase.RestartRequired, shrunk.Phase);
+
+        var repeatedWithinAPage = Started();
+        Assert.Equal(PageVerdict.LibraryChanged, repeatedWithinAPage.Read(new LikedSongsPage(2, [Songs.Entry("a"), Songs.Entry("a")]), Nothing).Verdict);
+
+        // Fewer saved songs than the offset says: finishing would publish an incomplete library.
+        var incomplete = At(100, of: 120);
+        Assert.Equal(PageVerdict.LibraryChanged, incomplete.Read(Songs.Page(120, 100, 20), Songs.Ids(0, 99)).Verdict);
+    }
+
+    [Fact]
+    public void A_library_over_the_limit_and_a_track_without_an_ID_have_their_own_verdicts()
+    {
+        Assert.Equal(PageVerdict.LibraryTooLarge, Started().Read(Songs.Page(SyncProgress.MaxSongs + 1, 0, 50), Nothing).Verdict);
+        Assert.Equal(PageVerdict.TrackUnsupported, Started().Read(new LikedSongsPage(1, [Songs.Entry(" ")]), Nothing).Verdict);
+        Assert.Equal(PageVerdict.TrackUnsupported, Started().Read(new LikedSongsPage(1, [new(null, null, null, null, null)]), Nothing).Verdict);
+        Assert.Equal(PageVerdict.Accepted, Started().Read(Songs.Page(SyncProgress.MaxSongs, 0, 50), Nothing).Verdict);
+    }
+
     public static TheoryData<string, LikedSongsPage> UnusablePages() => new()
     {
         { "no total", new LikedSongsPage(null, [Songs.Entry("a")]) },

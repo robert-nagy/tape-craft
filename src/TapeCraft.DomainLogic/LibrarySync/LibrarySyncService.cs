@@ -30,7 +30,12 @@ public sealed class LibrarySyncService(ILibrarySyncStore store, ILikedSongsReade
         var page = await likedSongs.ReadPageAsync(userId, progress.NextOffset, SyncProgress.PageSize, cancellationToken);
 
         var (verdict, songs) = progress.Read(page, alreadyRead);
-        if (verdict == PageVerdict.Unusable) return new SyncOutcome(SyncResult.PageUnusable);
+        switch (verdict)
+        {
+            case PageVerdict.Unusable: return new SyncOutcome(SyncResult.PageUnusable);
+            case PageVerdict.TrackUnsupported: return new SyncOutcome(SyncResult.TrackUnsupported);
+            case PageVerdict.LibraryTooLarge: return new SyncOutcome(SyncResult.LibraryTooLarge);
+        }
 
         // A changed library is saved too, so that it is still known after a reload.
         var saved = await store.SaveAsync(new SyncStep(progress, revision, startsOver, songs), cancellationToken);

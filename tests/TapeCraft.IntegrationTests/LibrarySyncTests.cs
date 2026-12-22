@@ -58,10 +58,7 @@ public sealed class LibrarySyncTests : IAsyncLifetime
     [Fact]
     public async Task Repeated_sync_reconciles_unliked_songs_without_duplicates()
     {
-        using var browser = _app.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
-        var start = await browser.GetAsync("/auth/spotify/sign-in", Cancel);
-        var state = QueryHelpers.ParseQuery(start.Headers.Location!.Query)["state"];
-        await browser.GetAsync($"/auth/spotify/callback?code=code&state={state}", Cancel);
+        using var browser = await SignIn();
         var initial = await browser.GetFromJsonAsync<Status>("/api/library/sync", Cancel);
         var first = await browser.PostAsJsonAsync("/api/library/sync", new { action = "start", revision = initial!.Revision }, Cancel);
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
@@ -94,10 +91,7 @@ public sealed class LibrarySyncTests : IAsyncLifetime
     public async Task Resumes_after_two_pages_without_rereading_them()
     {
         _spotify.Songs = Enumerable.Range(0, 120).Select(i => $"song-{i}").ToArray();
-        using var browser = _app.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
-        var start = await browser.GetAsync("/auth/spotify/sign-in", Cancel);
-        var state = QueryHelpers.ParseQuery(start.Headers.Location!.Query)["state"];
-        await browser.GetAsync($"/auth/spotify/callback?code=code&state={state}", Cancel);
+        using var browser = await SignIn();
         var initial = await browser.GetFromJsonAsync<Status>("/api/library/sync", Cancel);
         var first = await browser.PostAsJsonAsync("/api/library/sync", new { action = "start", revision = initial!.Revision }, Cancel);
         var afterFirst = await first.Content.ReadFromJsonAsync<Status>(Cancel);
@@ -110,5 +104,82 @@ public sealed class LibrarySyncTests : IAsyncLifetime
         Assert.Equal("complete", finished!.Phase);
         Assert.Equal(120, finished.Stored);
         Assert.Equal([0, 50, 100], _spotify.Offsets);
+    }
+
+    private async Task<HttpClient> SignIn()
+    {
+        var browser = _app.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var start = await browser.GetAsync("/auth/spotify/sign-in", Cancel);
+        var state = QueryHelpers.ParseQuery(start.Headers.Location!.Query)["state"];
+        await browser.GetAsync($"/auth/spotify/callback?code=code&state={state}", Cancel);
+
+        return browser;
+    }
+
+    private static Task<HttpResponseMessage> Post(HttpClient browser, string action, Guid revision) =>
+        browser.PostAsJsonAsync("/api/library/sync", new { action, revision }, Cancel);
+
+    private static async Task<Status> Saved(Task<HttpResponseMessage> answer)
+    {
+        using var response = await answer;
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        return (await response.Content.ReadFromJsonAsync<Status>(Cancel))!;
+    }
+
+    private static async Task AssertProblem(Task<HttpResponseMessage> answer, HttpStatusCode status, string code)
+    {
+        using var response = await answer;
+        Assert.Equal(status, response.StatusCode);
+        Assert.Contains($"\"code\":\"{code}\"", await response.Content.ReadAsStringAsync(Cancel));
+    }
+
+    private static async Task<Status> Reload(HttpClient browser) => (await browser.GetFromJsonAsync<Status>("/api/library/sync", Cancel))!;
+
+    [Fact]
+    public async Task A_library_that_shrinks_during_a_sync_needs_a_restart_and_keeps_the_published_songs()
+    {
+        using var browser = await SignIn();
+        var published = await Saved(Post(browser, "start", Guid.Empty));
+        _spotify.Songs = Enumerable.Range(0, 120).Select(i => $"song-{i}").ToArray();
+        var first = await Saved(Post(browser, "start", published.Revision));
+        var second = await Saved(Post(browser, "continue", first.Revision));
+
+        _spotify.Songs = _spotify.Songs[..90];
+        await AssertProblem(Post(browser, "continue", second.Revision), HttpStatusCode.Conflict, "library_changed");
+
+        var changed = await Reload(browser);
+        Assert.Equal(("restartRequired", 100), (changed.Phase, changed.Stored));
+        Assert.Equal(["a", "b", "c"], (await Tracks()).Select(track => track.SpotifyTrackId));
+
+        var again = await Saved(Post(browser, "start", changed.Revision));
+        Assert.Equal("complete", (await Saved(Post(browser, "continue", again.Revision))).Phase);
+        Assert.Equal(90, (await Tracks()).Length);
+    }
+
+    [Fact]
+    public async Task Saved_songs_that_do_not_match_the_progress_are_never_published()
+    {
+        _spotify.Songs = Enumerable.Range(0, 60).Select(i => $"song-{i}").ToArray();
+        using var browser = await SignIn();
+        var first = await Saved(Post(browser, "start", Guid.Empty));
+        await using (var scope = _app.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<TapeCraftDbContext>().LibrarySyncItems
+                .Where(item => item.SpotifyTrackId == "song-7").ExecuteDeleteAsync(Cancel);
+
+        await AssertProblem(Post(browser, "continue", first.Revision), HttpStatusCode.Conflict, "library_changed");
+
+        Assert.Equal("restartRequired", (await Reload(browser)).Phase);
+        Assert.Empty(await Tracks());
+    }
+
+    [Fact]
+    public async Task A_database_that_goes_down_is_a_temporary_failure()
+    {
+        using var browser = await SignIn();
+        await _database.StopAsync(Cancel);
+
+        await AssertProblem(browser.GetAsync("/api/library/sync", Cancel), HttpStatusCode.ServiceUnavailable, "storage_unavailable");
+        await AssertProblem(Post(browser, "start", Guid.Empty), HttpStatusCode.ServiceUnavailable, "storage_unavailable");
     }
 }

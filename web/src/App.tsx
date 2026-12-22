@@ -6,10 +6,11 @@ import { BlankTape } from './features/tape/BlankTape';
 import { ProfileMenu } from './features/top-bar/ProfileMenu';
 import { TopBar } from './features/top-bar/TopBar';
 import { LibraryScreen } from './LibraryScreen';
+import { Toast } from './Toast';
 
 /** Decides which screen to show: the listener's library, or what TapeCraft is to someone logged out. */
 export function App() {
-  const { session, notice, problem, endSession, logOut } = useSession();
+  const { session, confirmation, problem, sessionEnded, dataDeleted, logOut, closeConfirmation } = useSession();
   const [deleting, setDeleting] = useState(false);
   const loggedOut = session?.signedIn === false && !session.unavailable;
 
@@ -29,10 +30,6 @@ export function App() {
         )}
       </TopBar>
       <main>
-        {/* Always present, so that screen readers announce a notice that appears in it. */}
-        <div role="status" className="message">
-          {notice && <p>{notice}</p>}
-        </div>
         {problem && (
           <p role="alert" className="message">
             {problem}
@@ -40,8 +37,8 @@ export function App() {
         )}
         {session?.signedIn && (
           <>
-            <DeleteMyData open={deleting} onClose={() => setDeleting(false)} onSignedOut={endSession} />
-            <LibraryScreen onSignedOut={endSession} />
+            <DeleteMyData open={deleting} onClose={() => setDeleting(false)} onDeleted={dataDeleted} onSignedOut={sessionEnded} />
+            <LibraryScreen onSignedOut={sessionEnded} />
           </>
         )}
         {!session?.signedIn && (
@@ -55,6 +52,7 @@ export function App() {
           </BlankTape>
         )}
       </main>
+      <Toast text={confirmation} onClose={closeConfirmation} />
     </>
   );
 }

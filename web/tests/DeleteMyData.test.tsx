@@ -49,7 +49,7 @@ describe('deleteMyData', () => {
 });
 
 /** The page as far as the dialog needs it: something that opens it. */
-function Page(props: { remove: () => Promise<DeletionOutcome>; onSignedOut: (notice: string) => void }) {
+function Page(props: { remove: () => Promise<DeletionOutcome>; onDeleted: () => void; onSignedOut: (why: string) => void }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -63,9 +63,10 @@ function Page(props: { remove: () => Promise<DeletionOutcome>; onSignedOut: (not
 
 function setUp(outcome: DeletionOutcome | Promise<DeletionOutcome> = 'deleted') {
   const remove = vi.fn(async () => outcome);
+  const onDeleted = vi.fn();
   const onSignedOut = vi.fn();
-  render(<Page remove={remove} onSignedOut={onSignedOut} />);
-  return { remove, onSignedOut };
+  render(<Page remove={remove} onDeleted={onDeleted} onSignedOut={onSignedOut} />);
+  return { remove, onDeleted, onSignedOut };
 }
 
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -108,11 +109,11 @@ describe('DeleteMyData', () => {
   });
 
   it('AC-7: signs the listener out once their data is deleted', async () => {
-    const { remove, onSignedOut } = setUp('deleted');
+    const { remove, onDeleted } = setUp('deleted');
     click('Delete my data');
     click('Delete permanently');
 
-    await waitFor(() => expect(onSignedOut).toHaveBeenCalledWith('Your data has been deleted.'));
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1));
     expect(remove).toHaveBeenCalledTimes(1);
   });
 
@@ -156,7 +157,7 @@ describe('DeleteMyData', () => {
 
   it('deletes once and stays open while deleting', async () => {
     let finish: (outcome: DeletionOutcome) => void = () => {};
-    const { remove, onSignedOut } = setUp(new Promise<DeletionOutcome>((resolve) => (finish = resolve)));
+    const { remove, onDeleted } = setUp(new Promise<DeletionOutcome>((resolve) => (finish = resolve)));
     click('Delete my data');
     click('Delete permanently');
     click('Deleting…');
@@ -167,7 +168,7 @@ describe('DeleteMyData', () => {
     expect(fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))).toBe(false);
 
     finish('deleted');
-    await waitFor(() => expect(onSignedOut).toHaveBeenCalled());
+    await waitFor(() => expect(onDeleted).toHaveBeenCalled());
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 

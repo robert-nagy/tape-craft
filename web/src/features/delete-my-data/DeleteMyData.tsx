@@ -16,13 +16,15 @@ type Props = {
   open: boolean;
   /** Called when the dialog has closed. */
   onClose: () => void;
-  /** Called once the listener is signed out, with what to tell them. */
+  /** Called once everything is deleted, which also ended the session. */
+  onDeleted: () => void;
+  /** Called when the session had already ended, with what to tell the listener. */
   onSignedOut: (notice: string) => void;
   remove?: () => Promise<DeletionOutcome>;
 };
 
 /** Asks for confirmation, deletes the listener's data, and says what became of it. */
-export function DeleteMyData({ open, onClose, onSignedOut, remove = deleteMyData }: Props) {
+export function DeleteMyData({ open, onClose, onDeleted, onSignedOut, remove = deleteMyData }: Props) {
   const [deleting, setDeleting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -56,7 +58,7 @@ export function DeleteMyData({ open, onClose, onSignedOut, remove = deleteMyData
     inFlight.current = false;
     setDeleting(false);
     close();
-    if (outcome === 'deleted') onSignedOut('Your data has been deleted.');
+    if (outcome === 'deleted') onDeleted();
     else if (outcome === 'signed-out') onSignedOut(sessionEnded);
     else setProblem(problems[outcome]);
   }

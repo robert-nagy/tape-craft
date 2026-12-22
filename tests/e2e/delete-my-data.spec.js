@@ -110,7 +110,14 @@ test('AC-7: after the deletion the page is signed out and offers to log in again
   await ask(page);
   await page.getByRole('button', { name: 'Delete permanently' }).click();
 
-  await expect(page.getByRole('status').first()).toHaveText('Your data has been deleted.');
+  const toast = page.getByRole('status').getByText('Your data has been deleted.');
+  await expect(toast).toBeVisible();
+  // At the bottom, in the middle.
+  const [box, view] = [await page.locator('.toast').boundingBox(), page.viewportSize()];
+  expect(Math.abs(box.x + box.width / 2 - view.width / 2)).toBeLessThan(1);
+  expect(view.height - (box.y + box.height)).toBeLessThan(40);
+  await page.getByRole('button', { name: 'Close message' }).click();
+  await expect(toast).toBeHidden();
   await expect(page.getByRole('banner').getByRole('link', { name: 'Log in with Spotify' })).toBeVisible();
   await expect(profile(page)).toBeHidden();
   expect(deletions).toEqual(['DELETE']);

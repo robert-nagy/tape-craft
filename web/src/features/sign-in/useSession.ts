@@ -13,8 +13,12 @@ const logOutFailed = 'You are still logged in, because TapeCraft did not answer.
 export function useSession() {
   // Null until the server has answered.
   const [session, setSession] = useState<Session | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // What the listener asked for and got.
+  const [confirmation, setConfirmation] = useState<string | null>(null);
+  // What went wrong since the page opened; null when nothing did.
   const [failure, setFailure] = useState<string | null>(null);
+  // An old login error in the address bar says nothing about a session that ended since.
+  const [hasEnded, setHasEnded] = useState(false);
 
   // Asked once, when the page opens; logging in and its errors arrive as a full page load.
   useEffect(() => {
@@ -25,27 +29,34 @@ export function useSession() {
     };
   }, []);
 
-  /** Shows the page logged out, saying why. */
-  function endSession(why: string) {
-    setNotice(why);
-    setFailure(null);
+  function end(outcome: { confirmation?: string; failure?: string }) {
+    setConfirmation(outcome.confirmation ?? null);
+    setFailure(outcome.failure ?? null);
+    setHasEnded(true);
     setSession({ signedIn: false });
   }
 
   async function logOut() {
     setFailure(null);
-    if (await requestLogOut()) endSession('You are logged out.');
+    if (await requestLogOut()) end({ confirmation: 'You are logged out.' });
     else setFailure(logOutFailed);
   }
 
-  return { session, notice, problem: failure ?? problemWith(session, notice), endSession, logOut };
+  return {
+    session,
+    confirmation,
+    problem: failure ?? (hasEnded ? null : problemWith(session)),
+    /** Shows the page logged out, saying why until the listener logs in again. */
+    sessionEnded: (why: string) => end({ failure: why }),
+    dataDeleted: () => end({ confirmation: 'Your data has been deleted.' }),
+    logOut,
+    closeConfirmation: () => setConfirmation(null),
+  };
 }
 
-function problemWith(session: Session | null, notice: string | null): string | null {
+function problemWith(session: Session | null): string | null {
   if (session === null || session.signedIn) return null;
   if (session.unavailable) return unavailable;
-  // An old error in the address bar must not reappear once the listener is logged out.
-  if (notice) return null;
 
   const code = new URLSearchParams(window.location.search).get('signin');
   return code !== null && Object.hasOwn(logInProblems, code) ? (logInProblems[code] ?? null) : null;

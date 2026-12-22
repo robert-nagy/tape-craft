@@ -137,8 +137,11 @@ describe('App, logged in', () => {
     expect(requests).toContain('DELETE /api/session');
     expect(screen.getByRole('status').textContent).toBe('You are logged out.');
     expect(topBar().getByRole('link', { name: 'Log in with Spotify' })).toBeDefined();
-    expect(screen.queryByRole('button')).toBeNull();
     // An old error in the address bar must not reappear.
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    await click(screen.getByRole('button', { name: 'Close message' }));
+    expect(screen.getByRole('status').textContent).toBe('');
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -165,7 +168,8 @@ describe('App, logged in', () => {
 
   it('shows the logged-out page when the session has ended meanwhile', async () => {
     await open(ada, { 'GET /api/library/sync': () => json({}, 401) });
-    expect(screen.getByRole('status').textContent).toMatch(/Log in with Spotify again/);
+    // It needs the listener to act, so it does not go away on its own.
+    expect(screen.getByRole('alert').textContent).toMatch(/Log in with Spotify again/);
     expect(topBar().getByRole('link', { name: 'Log in with Spotify' })).toBeDefined();
   });
 });

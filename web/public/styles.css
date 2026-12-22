@@ -205,10 +205,57 @@ button[aria-disabled='true'] {
   padding: 0 1.25rem;
 }
 
-.message > p,
 p.message {
   padding-block: 0.75rem;
-  margin-block: 0;
+}
+
+/* Above the blank tape everything is centred. */
+.message:has(+ .blank) {
+  text-align: center;
+}
+
+/* Lets clicks through beside the toast. */
+.toast-place {
+  position: fixed;
+  z-index: 4;
+  right: 1rem;
+  bottom: 1.25rem;
+  left: 1rem;
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  padding: 0.25rem 0.25rem 0.25rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: 0 14px 34px rgb(0 0 0 / 0.5);
+  pointer-events: auto;
+  animation: rise 0.25s ease-out;
+}
+
+.toast button {
+  flex: none;
+  width: 44px;
+  padding: 0;
+  border: 0;
+}
+
+.toast svg {
+  width: 12px;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
 }
 
 [role='alert'] {

@@ -6,7 +6,7 @@ namespace TapeCraft.UnitTests.Configuration;
 public sealed class SignInConfigTests
 {
     private const string ClientId = "0123456789abcdef0123456789abcdef";
-    private const string RedirectUri = "http://127.0.0.1:3000/auth/spotify/callback";
+    private const string RedirectUri = "http://127.0.0.1:4000/auth/spotify/callback";
     private const string KeysDir = "/var/lib/tape-craft/keys";
 
     private static SignInConfig Load(string? clientId = ClientId, string? redirectUri = RedirectUri, string? keysDir = KeysDir) =>
@@ -38,7 +38,7 @@ public sealed class SignInConfigTests
     [InlineData("/auth/spotify/callback", "SPOTIFY_REDIRECT_URI must be an absolute http or https URL")]
     [InlineData("ftp://example.com/auth/spotify/callback", "SPOTIFY_REDIRECT_URI must be an absolute http or https URL")]
     [InlineData("http://example.com/auth/spotify/callback", "SPOTIFY_REDIRECT_URI must use https unless it points to 127.0.0.1 or [::1]")]
-    [InlineData("http://localhost:3000/auth/spotify/callback", "SPOTIFY_REDIRECT_URI must use https unless it points to 127.0.0.1 or [::1]")]
+    [InlineData("http://localhost:4000/auth/spotify/callback", "SPOTIFY_REDIRECT_URI must use https unless it points to 127.0.0.1 or [::1]")]
     [InlineData("https://example.com/somewhere-else", "SPOTIFY_REDIRECT_URI must end with /auth/spotify/callback")]
     [InlineData("https://example.com/auth/spotify/callback?x=1", "SPOTIFY_REDIRECT_URI must not have a query or fragment")]
     public void Explains_a_bad_redirect_uri(string? value, string message) =>
@@ -46,8 +46,8 @@ public sealed class SignInConfigTests
 
     [Theory]
     [InlineData("https://tape-craft.example/auth/spotify/callback")]
-    [InlineData("http://127.0.0.1:3000/auth/spotify/callback")]
-    [InlineData("http://[::1]:3000/auth/spotify/callback")]
+    [InlineData("http://127.0.0.1:4000/auth/spotify/callback")]
+    [InlineData("http://[::1]:4000/auth/spotify/callback")]
     public void Accepts_https_and_loopback_redirect_uris(string value) => Assert.Equal(new Uri(value), Load(redirectUri: value).RedirectUri);
 
     [Theory]

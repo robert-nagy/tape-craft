@@ -45,7 +45,7 @@ public static class SignInSettings
     public static Dictionary<string, string> For(string keysDirectory) => new()
     {
         ["SPOTIFY_CLIENT_ID"] = "testclientid0123",
-        ["SPOTIFY_REDIRECT_URI"] = "http://127.0.0.1:3000/auth/spotify/callback",
+        ["SPOTIFY_REDIRECT_URI"] = "http://127.0.0.1:4000/auth/spotify/callback",
         ["DATA_PROTECTION_KEYS_DIR"] = keysDirectory,
     };
 }

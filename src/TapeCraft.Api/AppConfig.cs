@@ -49,7 +49,7 @@ public sealed record AppConfig(string ConnectionString, int Port, string Host)
 
     private static int ParsePort(string? value)
     {
-        if (string.IsNullOrEmpty(value)) return 3000;
+        if (string.IsNullOrEmpty(value)) return 4000;
         if (value.Length > 5 || !value.All(char.IsAsciiDigit) || int.Parse(value) > 65535)
             throw new AppConfigException("PORT must be a whole number from 0 to 65535");
         return int.Parse(value);

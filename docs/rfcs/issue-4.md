@@ -1,6 +1,6 @@
 # RFC: Sync the full Liked Songs library
 
-> Issue: [#4](https://github.com/robert-nagy/tape-craft/issues/4) | Created: 2026-12-22 | Status: Implemented, in review
+> Issue: [#4](https://github.com/robert-nagy/tape-craft/issues/4) | Created: 2026-12-22 | Status: Approved, amended 2026-12-23, in review
 
 ## Summary
 
@@ -12,7 +12,7 @@ A playlist built from the first page would silently miss most of a large library
 
 ## Stack and architecture
 
-Sentinel found no architecture JSON. The accepted [ADR 0001](../adr/0001-stack-and-architecture.md) covers every choice here. Follow its vertical slices around a pure C# domain, .NET 10 minimal APIs, EF Core/Npgsql with PostgreSQL and React/TypeScript in one container. No new framework, layer, package or top-level folder.
+Sentinel found no architecture JSON. The accepted [ADR 0001](../adr/0001-stack-and-architecture.md) covers every choice here. Follow its vertical slices around a pure C# domain, .NET 10 minimal APIs, EF Core/Npgsql with PostgreSQL and React/TypeScript in one container. No new framework, package or top-level folder. See the amendment below for the one new layer.
 
 - Add plain track data and sync rules in `src/TapeCraft.Domain`. Keep HTTP, JSON, EF and Spotify response types outside the domain.
 - Add endpoints, response mapping and the page handler in `src/TapeCraft.Api/Features/LibrarySync`. Register them in `Program.cs`. Depend only on infrastructure interfaces for external calls.
@@ -77,6 +77,16 @@ Apply the migration with `npm run migrate` before serving the new image. Verify 
 - [Spotify saved tracks](https://developer.spotify.com/documentation/web-api/reference/get-users-saved-tracks) exposes offset and total without a snapshot identifier. A like and unlike confined to a previously fetched prefix can leave the total and remaining pages unchanged. Resume assumes that prefix is stable. Offer Start over for edits during a pause. Always rereading the prefix would violate #8 AC-5.
 - Staging protects the published library from failed reads and bounds temporary growth. In-place deletion during paging can lose songs after an outage. A long transaction would hold database resources while waiting on rate limits.
 - A browser-driven loop stops when the tab closes. This preserves manual control and avoids a worker, polling and job recovery. A track Spotify cannot identify blocks completion until the source data changes.
+
+## Amendment: review of PR #15
+
+The maintainer approved these changes on 2026-12-23. Where they differ from the text above, they apply.
+
+- **Layers.** ADR 0001 gains `TapeCraft.DomainLogic`. `LibrarySyncService` runs a page: it takes the per-listener gate, reads the page and saves it. The domain decides what a page means. `EfLibrarySyncStore` loads and saves, and rechecks the revision inside its transaction. Sign-in and deletion follow the same shape.
+- **Requests.** `SyncRequest` is bound from the body and checked with DataAnnotations. Error answers are problem details with a fixed text, the fields at fault and a `code`.
+- **Origin check.** Use the browser's `Sec-Fetch-Site`, which holds behind a TLS proxy. Without it, compare `Origin` with the origin of `SPOTIFY_REDIRECT_URI`.
+- **Changed library.** A changed total or a repeated song is checked before the page itself, and so is a mismatch between the saved songs and the offset. Each leads to restartRequired.
+- **Codes.** 409: `sync_busy`, `sync_out_of_date`, `library_changed`. 502: `spotify_failed`, `spotify_page_unusable`, `track_unsupported`, `library_too_large`. 429: `spotify_rate_limited`. 503: `storage_unavailable`, for every route under `/api`, the session check included. A deletion that fails still answers 500.
 
 ## Open questions
 

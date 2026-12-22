@@ -10,17 +10,18 @@ const fullReel = 50;
 type Props = {
   /** How much of the tape has moved to the right-hand reel, from 0 to 1. */
   progress: number;
-  /** Whether a pencil sticks in the right-hand hub. */
-  pencil?: boolean;
+  /** Whether a pencil is in the right-hand hub or taken out. Left out, the drawing has no room for one. */
+  pencil?: 'in' | 'out';
   /** Whether the pencil turns the reels. */
   winding?: boolean;
 };
 
 /** A cassette. It is decoration: the progress always stands next to it as text. */
-export function Tape({ progress, pencil = false, winding = false }: Props) {
+export function Tape({ progress, pencil, winding = false }: Props) {
   const window = useId();
   const moved = (fullReel - emptyReel) * Math.min(1, Math.max(0, progress));
 
+  // The room for the pencil stays when it is out, so that the cassette keeps its size.
   return (
     <svg className={winding ? 'tape winding' : 'tape'} viewBox={pencil ? '0 -32 352 238' : '0 0 320 206'} aria-hidden="true">
       <rect y="6" width="320" height="200" rx="16" fill="#c97f24" />
@@ -44,7 +45,11 @@ export function Tape({ progress, pencil = false, winding = false }: Props) {
         <circle cx="14" cy="186" r="3.5" />
         <circle cx="306" cy="186" r="3.5" />
       </g>
-      {pencil && <Pencil />}
+      {pencil && (
+        <g className={`pencil-place ${pencil}`}>
+          <Pencil />
+        </g>
+      )}
     </svg>
   );
 }

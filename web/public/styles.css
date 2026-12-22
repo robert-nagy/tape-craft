@@ -236,6 +236,18 @@ p.message {
   transition: r 0.6s;
 }
 
+.tape .pencil-place {
+  transition:
+    opacity 0.4s,
+    transform 0.5s ease-out;
+}
+
+/* Drawn out of the hub along its own length. */
+.tape .pencil-place.out {
+  opacity: 0;
+  transform: translate(46px, -38px);
+}
+
 .tape .reel {
   transform-box: fill-box;
   transform-origin: center;

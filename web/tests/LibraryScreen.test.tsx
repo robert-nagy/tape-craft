@@ -35,6 +35,8 @@ const click = (name: string) => act(async () => void fireEvent.click(button(name
 const progress = () => document.querySelector('.now p')?.textContent;
 const announced = () => screen.getByRole('status').textContent;
 const heading = () => screen.getByRole('heading').textContent;
+/** Whether the pencil is in the hub; null when the tape has none. */
+const pencilIn = () => document.querySelector('.pencil-place')?.classList.contains('in') ?? null;
 const tape = () => document.querySelector('.tape')!;
 /** The radii of the tape on the left and right reel. */
 const reels = () => [...document.querySelectorAll('.reel')].map((reel) => Number(reel.querySelector('.wound')!.getAttribute('r')));
@@ -176,11 +178,13 @@ describe('LibraryScreen', () => {
   it('AC-7: winds the tape with a pencil while a sync runs, and only then', async () => {
     const [first, second] = [held(), held()];
     await setUp([status(idle)], [first.promise, second.promise]);
-    expect(document.querySelector('.pencil, .winding')).toBeNull();
+    expect(pencilIn()).toBeNull();
+    expect(document.querySelector('.winding')).toBeNull();
 
     await click('Sync Liked Songs');
     expect(tape().classList.contains('winding')).toBe(true);
-    expect(document.querySelector('.pencil')).not.toBeNull();
+    expect(pencilIn()).toBe(true);
+    const drawingArea = tape().getAttribute('viewBox');
     expect(progress()).toBe('Asking Spotify for your songs…');
 
     await first.give(saved(at('partial', 50, 100, 'r1')));
@@ -188,7 +192,10 @@ describe('LibraryScreen', () => {
 
     await second.give(saved(at('complete', 100, 100, 'r2')));
     expect(reels()).toEqual([32, 50]);
-    expect(document.querySelector('.pencil, .winding')).toBeNull();
+    expect(pencilIn()).toBe(false);
+    expect(document.querySelector('.winding')).toBeNull();
+    // Another area would make the cassette change its size.
+    expect(tape().getAttribute('viewBox')).toBe(drawingArea);
     expect(heading()).toBe('All songs synced');
   });
 
@@ -206,7 +213,7 @@ describe('LibraryScreen', () => {
     expect(sync).toHaveBeenCalledTimes(1);
     expect([heading(), progress()]).toEqual(['Sync stopped', '50 of 120 songs']);
     expect(tape().classList.contains('winding')).toBe(false);
-    expect(document.querySelector('.pencil')).not.toBeNull();
+    expect(pencilIn()).toBe(true);
     expect(button('Start over')).toBeDefined();
     expect(document.activeElement).toBe(button('Resume'));
 

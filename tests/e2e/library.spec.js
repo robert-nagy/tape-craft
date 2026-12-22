@@ -67,6 +67,26 @@ test('a listener fills a tape, stops, resumes, reloads and logs out', async ({ p
   expect(errors).toEqual([]);
 });
 
+test('the cassette keeps its size and place while the pencil comes and goes', async ({ page, server }) => {
+  const library = await stubLibrary(page, { total: 50, stored: 50 });
+  await page.goto(server.url);
+  await expect(button(page, 'Sync again')).toBeVisible();
+  const cassette = () => page.locator('.tape > rect').first().boundingBox();
+  const pencil = page.locator('.pencil-place');
+  const before = await cassette();
+  await expect(pencil).toHaveCSS('opacity', '0');
+
+  const release = library.pause();
+  await button(page, 'Sync again').click();
+  await expect(pencil).toHaveCSS('opacity', '1');
+  expect(await cassette()).toEqual(before);
+
+  release();
+  await expect(button(page, 'Sync again')).toBeVisible();
+  await expect(pencil).toHaveCSS('opacity', '0');
+  expect(await cassette()).toEqual(before);
+});
+
 test('AC-8: with reduced motion nothing turns, and the tape still shows the progress', async ({ page, server }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const library = await stubLibrary(page, { total: 100, stored: 50 });

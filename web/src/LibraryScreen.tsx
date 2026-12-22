@@ -56,7 +56,7 @@ export function LibraryScreen({ onSignedOut, loadSongs, ...requests }: Props) {
     <>
       <SyncAnnouncement sync={sync} />
       <section className="now" aria-label="Liked Songs sync">
-        <Tape progress={progress} pencil={running || status.phase !== 'complete'} winding={running} />
+        <Tape progress={progress} pencil={running || status.phase !== 'complete' ? 'in' : 'out'} winding={running} />
         <div>
           <h2>{title}</h2>
           <p>{count}</p>

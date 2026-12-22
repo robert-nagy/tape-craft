@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { deleteMyData, type DeletionOutcome } from './deleteMyData';
+import { deleteMyData, type DeletionOutcome } from './deleteMyData.api';
 
 const problems = {
   failed: 'Nothing was deleted. Please try again.',

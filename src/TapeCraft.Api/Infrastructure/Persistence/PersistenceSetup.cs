@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Npgsql;
 using TapeCraft.DomainLogic.DeleteMyData;
+using TapeCraft.DomainLogic.LibrarySync;
 using TapeCraft.DomainLogic.SignIn;
 
 namespace TapeCraft.Api.Infrastructure.Persistence;

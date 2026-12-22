@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -18,7 +19,7 @@ public sealed class TapeCraftDbContext(DbContextOptions<TapeCraftDbContext> opti
     public DbSet<User> Users => Set<User>();
     public DbSet<Token> Tokens => Set<Token>();
     public DbSet<Track> Tracks => Set<Track>();
-    public DbSet<LibrarySync> LibrarySyncs => Set<LibrarySync>();
+    public DbSet<SyncProgress> LibrarySyncs => Set<SyncProgress>();
     public DbSet<LibrarySyncItem> LibrarySyncItems => Set<LibrarySyncItem>();
     public DbSet<Analysis> Analysis => Set<Analysis>();
     public DbSet<Playlist> Playlists => Set<Playlist>();
@@ -38,8 +39,11 @@ public sealed class TapeCraftDbContext(DbContextOptions<TapeCraftDbContext> opti
         modelBuilder.Entity<Track>().Property(t => t.Name).IsRequired();
         modelBuilder.Entity<Track>().Property(t => t.ArtistNames).IsRequired();
         modelBuilder.Entity<Track>().Property(t => t.AlbumName).IsRequired();
-        modelBuilder.Entity<LibrarySync>().HasKey(s => s.UserId);
-        modelBuilder.Entity<LibrarySync>().HasOne<User>().WithOne().HasForeignKey<LibrarySync>(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<SyncProgress>().HasKey(s => s.UserId);
+        modelBuilder.Entity<SyncProgress>().HasOne<User>().WithOne().HasForeignKey<SyncProgress>(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+        // Stored as partial, restartRequired or complete.
+        modelBuilder.Entity<SyncProgress>().Property(s => s.Phase).HasConversion(
+            phase => JsonNamingPolicy.CamelCase.ConvertName(phase.ToString()), stored => Enum.Parse<SyncPhase>(stored, true));
         modelBuilder.Entity<LibrarySyncItem>().HasKey(i => new { i.UserId, i.SpotifyTrackId });
         modelBuilder.Entity<LibrarySyncItem>().HasOne<User>().WithMany().HasForeignKey(i => i.UserId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<Analysis>().HasOne<User>().WithMany().HasForeignKey(a => a.UserId).OnDelete(DeleteBehavior.Cascade);

@@ -3,6 +3,9 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
+using TapeCraft.Api.Infrastructure.Persistence;
+using TapeCraft.Domain;
 using Testcontainers.PostgreSql;
 
 namespace TapeCraft.IntegrationTests;
@@ -65,11 +68,24 @@ public sealed class LibrarySyncTests : IAsyncLifetime
         var completed = await first.Content.ReadFromJsonAsync<Status>(Cancel);
         Assert.Equal(3, completed!.Stored);
         Assert.Equal("complete", completed.Phase);
+        var before = await Tracks();
         _spotify.Songs = ["a", "c", "d"];
         var second = await browser.PostAsJsonAsync("/api/library/sync", new { action = "start", revision = completed.Revision }, Cancel);
         Assert.Equal(HttpStatusCode.OK, second.StatusCode);
         Assert.Equal([0, 0], _spotify.Offsets);
         Assert.Equal(3, (await second.Content.ReadFromJsonAsync<Status>(Cancel))!.Stored);
+
+        // The unliked song is gone, the new one is there, and the others are the same rows as before.
+        var after = await Tracks();
+        Assert.Equal(["a", "c", "d"], after.Select(track => track.SpotifyTrackId));
+        Assert.Equal(before.Where(track => track.SpotifyTrackId != "b").Select(track => track.Id), after.Take(2).Select(track => track.Id));
+    }
+
+    private async Task<Track[]> Tracks()
+    {
+        await using var scope = _app.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<TapeCraftDbContext>().Tracks.AsNoTracking()
+            .OrderBy(track => track.SpotifyTrackId).ToArrayAsync(Cancel);
     }
 
     private sealed record Status(string Phase, int Stored, int? Total, Guid Revision);

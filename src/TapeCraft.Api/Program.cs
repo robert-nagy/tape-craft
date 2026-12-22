@@ -2,7 +2,7 @@ using TapeCraft.Api;
 using Microsoft.AspNetCore.DataProtection;
 using TapeCraft.Api.Features.DeleteMyData;
 using TapeCraft.Api.Features.Health;
-using TapeCraft.Api.Features.LibrarySyncFeature;
+using TapeCraft.Api.Features.LibrarySync;
 using TapeCraft.Api.Features.SignIn;
 using TapeCraft.Api.Infrastructure.Persistence;
 using TapeCraft.Api.Infrastructure.Spotify;
@@ -26,6 +26,7 @@ else builder.Services.AddDataProtectionKeys();
 builder.Services.AddSessionCookie();
 builder.Services.AddSpotify();
 builder.Services.AddHealthFeature();
+builder.Services.AddErrorResponses();
 // Requests in progress get this long to finish when the app is asked to stop.
 builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(5));
 
@@ -60,6 +61,7 @@ app.Urls.Add($"http://{(config.Host.Contains(':') ? $"[{config.Host}]" : config.
 app.UseSecurityHeaders();
 app.UseDefaultFiles();
 app.UseStaticFiles();
+app.UseBadRequestDetails();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseSpotifyFailure();
@@ -67,6 +69,6 @@ app.UseSpotifySignInRequired();
 app.MapHealthEndpoint();
 app.MapSignInEndpoints();
 app.MapDeleteMyDataEndpoint();
-app.MapLibrarySync();
+app.MapLibrarySyncEndpoints();
 await app.RunAsync();
 return 0;

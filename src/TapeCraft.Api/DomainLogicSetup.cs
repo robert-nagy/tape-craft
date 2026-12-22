@@ -1,4 +1,5 @@
 using TapeCraft.DomainLogic.DeleteMyData;
+using TapeCraft.DomainLogic.LibrarySync;
 using TapeCraft.DomainLogic.SignIn;
 
 namespace TapeCraft.Api;
@@ -10,6 +11,8 @@ public static class DomainLogicSetup
     {
         services.AddScoped<SignInService>();
         services.AddScoped<DeleteMyDataService>();
+        services.AddScoped<LibrarySyncService>();
+        services.AddSingleton<SyncGate>();
 
         return services;
     }

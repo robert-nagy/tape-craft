@@ -42,7 +42,7 @@ namespace TapeCraft.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("analysis", (string)null);
                 });
 
-            modelBuilder.Entity("TapeCraft.Domain.LibrarySync", b =>
+            modelBuilder.Entity("TapeCraft.Domain.SyncProgress", b =>
                 {
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
@@ -243,11 +243,11 @@ namespace TapeCraft.Api.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_analysis_users_user_id");
                 });
 
-            modelBuilder.Entity("TapeCraft.Domain.LibrarySync", b =>
+            modelBuilder.Entity("TapeCraft.Domain.SyncProgress", b =>
                 {
                     b.HasOne("TapeCraft.Domain.User", null)
                         .WithOne()
-                        .HasForeignKey("TapeCraft.Domain.LibrarySync", "UserId")
+                        .HasForeignKey("TapeCraft.Domain.SyncProgress", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_library_syncs_users_user_id");

@@ -46,7 +46,7 @@ public sealed class AppConfigTests
     public void Applies_defaults_for_port_and_host()
     {
         var config = Load();
-        Assert.Equal((3000, "127.0.0.1"), (config.Port, config.Host));
+        Assert.Equal((4000, "127.0.0.1"), (config.Port, config.Host));
     }
 
     [Theory]

@@ -27,13 +27,13 @@ You need the .NET 10 SDK, Node.js 22.22 or later, a PostgreSQL database, and a S
 npm ci
 export DATABASE_URL='postgres://USER:PASSWORD@localhost:5432/tapecraft'
 export SPOTIFY_CLIENT_ID='your Spotify app client ID'
-export SPOTIFY_REDIRECT_URI='http://127.0.0.1:3000/auth/spotify/callback'
+export SPOTIFY_REDIRECT_URI='http://127.0.0.1:4000/auth/spotify/callback'
 export DATA_PROTECTION_KEYS_DIR="$HOME/.local/share/tape-craft/keys"
 npm run migrate
 npm start
 ```
 
-`npm start` builds the React frontend and runs the backend (`dotnet run --project src/TapeCraft.Api`). Then open <http://127.0.0.1:3000>, the address the redirect URI names, so that the browser keeps the sign-in cookie. In Google Chrome, use the install button in the address bar to add TapeCraft as an app. While working on the frontend, `npm run dev --workspace web` serves it with hot reload on <http://localhost:5173>. Sign-in does not work there: Spotify returns to `SPOTIFY_REDIRECT_URI` on port 3000, where the browser has no sign-in cookie. Try signing in on <http://127.0.0.1:3000>.
+`npm start` builds the React frontend and runs the backend (`dotnet run --project src/TapeCraft.Api`). Then open <http://127.0.0.1:4000>, the address the redirect URI names, so that the browser keeps the sign-in cookie. In Google Chrome, use the install button in the address bar to add TapeCraft as an app. While working on the frontend, `npm run dev --workspace web` serves it with hot reload on <http://localhost:5173>. Sign-in does not work there: Spotify returns to `SPOTIFY_REDIRECT_URI` on port 4000, where the browser has no sign-in cookie. Try signing in on <http://127.0.0.1:4000>.
 
 For a throwaway local database:
 
@@ -70,7 +70,7 @@ All configuration comes from environment variables. Never commit credentials.
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
 | `DATABASE_URL` | yes | | PostgreSQL URL, `postgres://user:password@host:port/database`; `sslmode` (for example `?sslmode=require`) is the only query parameter accepted |
-| `PORT` | no | `3000` | Port to listen on |
+| `PORT` | no | `4000` | Port to listen on |
 | `HOST` | no | `127.0.0.1` (`0.0.0.0` in the container image) | IP address to listen on; `localhost` means `127.0.0.1` |
 | `SPOTIFY_CLIENT_ID` | yes, for the web server | | Client ID of the Spotify app. No client secret is needed: sign-in uses PKCE |
 | `SPOTIFY_REDIRECT_URI` | yes, for the web server | | The address Spotify returns to, ending in `/auth/spotify/callback`; `https`, or `http` on `127.0.0.1` or `[::1]` (Spotify does not accept `localhost`). It must match a redirect URI of the Spotify app exactly |
@@ -81,7 +81,7 @@ All configuration comes from environment variables. Never commit credentials.
 ### Spotify app
 
 1. Create an app in the [Spotify developer dashboard](https://developer.spotify.com/dashboard) and select the Web API. A new app runs in Development Mode: at most 5 users, each added by Spotify account in the dashboard, and the app's owner needs Spotify Premium.
-2. Add the redirect URI, for example `http://127.0.0.1:3000/auth/spotify/callback` locally, or `https://<your host>/auth/spotify/callback`.
+2. Add the redirect URI, for example `http://127.0.0.1:4000/auth/spotify/callback` locally, or `https://<your host>/auth/spotify/callback`.
 3. Set `SPOTIFY_CLIENT_ID` to the app's client ID and `SPOTIFY_REDIRECT_URI` to the same redirect URI.
 
 ### Sign-in
@@ -142,7 +142,7 @@ docker build -t tape-craft .
 docker run --rm -e DATABASE_URL tape-craft migrate
 docker volume create tape-craft-keys
 docker run --rm -e DATABASE_URL -e SPOTIFY_CLIENT_ID -e SPOTIFY_REDIRECT_URI \
-  -e DATA_PROTECTION_KEYS_DIR=/keys -v tape-craft-keys:/keys -p 3000:3000 tape-craft
+  -e DATA_PROTECTION_KEYS_DIR=/keys -v tape-craft-keys:/keys -p 4000:4000 tape-craft
 ```
 
 The key ring lives in the volume, so a new image keeps listeners signed in and their tokens readable.

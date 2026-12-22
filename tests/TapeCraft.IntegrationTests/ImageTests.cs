@@ -45,10 +45,10 @@ public sealed class ImageTests : IAsyncLifetime
         // Only the web server needs the sign-in settings. /keys is where the README mounts the key volume.
         else foreach (var (name, value) in SignInSettings.For("/keys")) builder = builder.WithEnvironment(name, value);
         var container = builder
-            .WithPortBinding(3000, assignRandomHostPort: true)
+            .WithPortBinding(4000, assignRandomHostPort: true)
             .WithWaitStrategy(command.Length > 0
                 ? Wait.ForUnixContainer()
-                : Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(request => request.ForPath("/healthz").ForPort(3000)))
+                : Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(request => request.ForPath("/healthz").ForPort(4000)))
             .Build();
         _started.Add(container);
         return container;
@@ -66,7 +66,7 @@ public sealed class ImageTests : IAsyncLifetime
         await app.StartAsync(cancellation);
         using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
         {
-            BaseAddress = new Uri($"http://{app.Hostname}:{app.GetMappedPublicPort(3000)}"),
+            BaseAddress = new Uri($"http://{app.Hostname}:{app.GetMappedPublicPort(4000)}"),
         };
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/", cancellation)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/healthz", cancellation)).StatusCode);

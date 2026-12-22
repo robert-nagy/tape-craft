@@ -42,7 +42,7 @@ public sealed class PkceTests
     [Fact]
     public void Asks_spotify_for_exactly_the_four_scopes_with_pkce_and_state()
     {
-        var config = new SignInConfig("client-id", new Uri("http://127.0.0.1:3000/auth/spotify/callback"), "/keys");
+        var config = new SignInConfig("client-id", new Uri("http://127.0.0.1:4000/auth/spotify/callback"), "/keys");
         var url = SpotifyClient.AuthorizeUri(config, "the-state", "the-challenge");
 
         Assert.Equal("https://accounts.spotify.com/authorize", url.GetLeftPart(UriPartial.Path));
@@ -52,7 +52,7 @@ public sealed class PkceTests
             {
                 ["client_id"] = "client-id",
                 ["response_type"] = "code",
-                ["redirect_uri"] = "http://127.0.0.1:3000/auth/spotify/callback",
+                ["redirect_uri"] = "http://127.0.0.1:4000/auth/spotify/callback",
                 ["scope"] = "user-library-read playlist-modify-private playlist-modify-public playlist-read-private",
                 ["code_challenge_method"] = "S256",
                 ["code_challenge"] = "the-challenge",

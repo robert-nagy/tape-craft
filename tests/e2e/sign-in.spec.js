@@ -18,14 +18,14 @@ const test = base.extend({
   },
 });
 
-/** Chooses "Sign in with Spotify" and returns the authorize URL, with Spotify's page stubbed out. */
+/** Chooses "Log in with Spotify" and returns the authorize URL, with Spotify's page stubbed out. */
 async function chooseSignIn(page, server) {
   await page.route('https://accounts.spotify.com/**', (route) =>
     route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Spotify</title><p>Spotify authorization page</p>' }),
   );
   await page.goto(server.url);
   const authorize = page.waitForRequest((request) => request.url().startsWith('https://accounts.spotify.com/'));
-  await page.getByRole('link', { name: 'Sign in with Spotify' }).click();
+  await page.getByRole('banner').getByRole('link', { name: 'Log in with Spotify' }).click();
   await page.waitForURL(/accounts\.spotify\.com/);
   return new URL((await authorize).url());
 }
@@ -61,7 +61,7 @@ test('AC-4: denying access on Spotify shows the signed-out page with a message',
 
   await expect(page).toHaveURL(`${server.url}/?signin=denied`);
   await expect(page.getByRole('alert')).toHaveText(/cancelled on Spotify/);
-  await expect(page.getByRole('link', { name: 'Sign in with Spotify' })).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Log in with Spotify' })).toBeVisible();
   expect(await cookieNamed(context, 'tapecraft.session')).toBeUndefined();
   expect(await cookieNamed(context, 'tapecraft.signin')).toBeUndefined();
 });
@@ -71,12 +71,12 @@ test('AC-3: a state that differs from the stored one is refused with an error', 
   await page.goto(`${server.url}/auth/spotify/callback?code=stolen-code&state=not-the-stored-state`);
 
   await expect(page).toHaveURL(`${server.url}/?signin=failed`);
-  await expect(page.getByRole('alert')).toHaveText(/could not sign you in/);
+  await expect(page.getByRole('alert')).toHaveText(/could not log you in/);
   expect(await cookieNamed(context, 'tapecraft.session')).toBeUndefined();
 });
 
 test('AC-3: a callback without any state is refused', async ({ page, context, server }) => {
   await page.goto(`${server.url}/auth/spotify/callback?code=stolen-code`);
-  await expect(page.getByRole('alert')).toHaveText(/could not sign you in/);
+  await expect(page.getByRole('alert')).toHaveText(/could not log you in/);
   expect(await cookieNamed(context, 'tapecraft.session')).toBeUndefined();
 });

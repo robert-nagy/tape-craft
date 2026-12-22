@@ -261,6 +261,7 @@ public sealed class RetryTests
             Assert.InRange(wait, TimeSpan.FromMilliseconds(1), longest);
             _spotify.Time.Advance(wait);
         }
+
         await Assert.ThrowsAsync<SpotifyException>(() => call.WaitAsync(Seconds(5), Cancel));
     }
 

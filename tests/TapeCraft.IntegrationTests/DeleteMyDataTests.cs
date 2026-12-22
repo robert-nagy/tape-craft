@@ -92,7 +92,9 @@ public sealed class DeleteMyDataTests : IAsyncLifetime
 
         var id = Assert.Single(await Raw($"SELECT id FROM users WHERE spotify_user_id = '{spotifyId}'"));
         foreach (var table in new[] { "tracks", "analysis", "playlists" })
-            await Raw($"INSERT INTO {table} (id, user_id) VALUES (gen_random_uuid(), '{id}'), (gen_random_uuid(), '{id}')");
+            await Raw(table == "tracks"
+                ? $"INSERT INTO tracks (id, user_id, spotify_track_id, name, duration_ms, artist_names, album_name) VALUES (gen_random_uuid(), '{id}', 'one', 'One', 1000, ARRAY['Artist'], 'Album'), (gen_random_uuid(), '{id}', 'two', 'Two', 1000, ARRAY['Artist'], 'Album')"
+                : $"INSERT INTO {table} (id, user_id) VALUES (gen_random_uuid(), '{id}'), (gen_random_uuid(), '{id}')");
         return new Listener(browser, id, $"{cookie.Name}={cookie.Value}");
     }
 

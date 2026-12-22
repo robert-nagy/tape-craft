@@ -102,6 +102,7 @@ public sealed class TokenRefreshTests
                 _spotify.Tokens.Put(_spotify.Ada, "BQD-signed-in", "AQD-signed-in");
                 return Expired();
             }
+
             return Json("""{"name":"Song"}""");
         };
 
@@ -185,6 +186,7 @@ public sealed class TokenRefreshTests
                 _spotify.Tokens.Put(_spotify.Ada, "BQD-signed-in", "AQD-signed-in");
                 return InvalidGrant();
             }
+
             return seen.Bearer == "BQD-signed-in" ? Json("""{"name":"Song"}""") : Expired();
         };
 

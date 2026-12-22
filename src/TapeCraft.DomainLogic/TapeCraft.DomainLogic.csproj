@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Plain C# on top of the domain: no package or framework references (ADR 0001). -->
+  <ItemGroup>
+    <ProjectReference Include="..\TapeCraft.Domain\TapeCraft.Domain.csproj" />
+  </ItemGroup>
+</Project>

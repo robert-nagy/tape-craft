@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SignIn } from '../src/features/sign-in/SignIn';
-import { fetchSession } from '../src/features/sign-in/session';
+import { fetchSession } from '../src/features/sign-in/session.api';
 
 afterEach(cleanup);
 

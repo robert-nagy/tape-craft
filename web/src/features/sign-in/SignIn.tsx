@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { fetchSession, type Session } from './session';
+import { fetchSession, type Session } from './session.api';
 
 // Fixed messages only: the page never shows text taken from the address bar.
 const messages: Record<string, string> = {

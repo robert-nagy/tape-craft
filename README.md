@@ -52,14 +52,15 @@ The stack and architecture are recorded in [ADR 0001](docs/adr/0001-stack-and-ar
 
 | Path | What lives there |
 | --- | --- |
-| `src/TapeCraft.Domain/` | Entities and playlist rules, in plain C# |
+| `src/TapeCraft.Domain/` | Entities, sync and playlist rules, in plain C# |
+| `src/TapeCraft.DomainLogic/` | One service per feature that runs its steps, and the interfaces it needs for Spotify and the database |
 | `src/TapeCraft.Api/Features/` | One folder per use case, such as `Health/` |
 | `src/TapeCraft.Api/Infrastructure/` | Database access (EF Core) and the Spotify client |
 | `src/TapeCraft.Api/Web/` | Cross-cutting HTTP concerns, such as security headers |
 | `web/` | React and TypeScript frontend; `web/src/features/` uses the same feature names |
 | `tests/` | Backend unit and integration tests, and Playwright tests in `tests/e2e/` |
 
-Architecture tests fail the build when the domain uses a framework, or one feature uses another.
+Architecture tests fail the build when the domain or the domain logic uses a framework, one feature uses another, or an endpoint skips its service. The build also requires an empty line after a closing brace.
 
 To change the database schema, edit the entities, then run `dotnet ef migrations add <Name> --project src/TapeCraft.Api --output-dir Infrastructure/Persistence/Migrations` (after `dotnet tool restore`).
 
@@ -94,7 +95,7 @@ Listeners sign in with the authorization code flow with PKCE. TapeCraft asks onl
 | `GET /auth/spotify/callback` | Refuses a missing or wrong state without calling Spotify, exchanges the code, and starts the session; redirects to `/`, `/?signin=denied` or `/?signin=failed` |
 | `GET /api/session` | `{"signedIn":false}` or `{"signedIn":true,"name":"…"}` |
 
-The session cookie `tapecraft.session` is HttpOnly, Secure and SameSite=Lax, lasts 14 days from the last visit, and holds no Spotify token. Only routes under `/api` see the session. Each such request checks that the listener still exists; if not, the session is refused and the cookie removed. If the check cannot be made, the request answers 500, the cookie is kept, and the page says it cannot check the sign-in. Access and refresh tokens are stored in the `tokens` table, encrypted with ASP.NET Core Data Protection. Browsers accept Secure cookies over plain HTTP only on `localhost` and `127.0.0.1`, so a deployed app needs HTTPS.
+The session cookie `tapecraft.session` is HttpOnly, Secure and SameSite=Lax, lasts 14 days from the last visit, and holds no Spotify token. Only routes under `/api` see the session. Each such request checks that the listener still exists; if not, the session is refused and the cookie removed. If the database cannot be reached for the check, the request answers 503, the cookie is kept, and the page says it cannot check the sign-in. Access and refresh tokens are stored in the `tokens` table, encrypted with ASP.NET Core Data Protection. Browsers accept Secure cookies over plain HTTP only on `localhost` and `127.0.0.1`, so a deployed app needs HTTPS.
 
 ### Delete my data
 
@@ -104,9 +105,29 @@ A signed-in listener can choose "Delete my data" and confirm it. `DELETE /api/my
 | --- | --- |
 | 204 | Everything is deleted and the session cookie removed |
 | 401 | No valid session |
-| 500 | The deletion, or the session check before it, failed; nothing is deleted and the listener stays signed in |
+| 500 | The deletion failed; nothing is deleted and the listener stays signed in |
+| 503 | The database could not be reached to check the session; nothing is deleted and the listener stays signed in |
 
 A new table that holds anything about a listener must reference `users`, directly or through another such table, with a required foreign key and `ON DELETE CASCADE`. An integration test fails otherwise.
+
+### Sync Liked Songs
+
+`GET /api/library/sync` tells how far the sync got: `{"phase":"partial","stored":100,"total":120,"revision":"…"}`, where `phase` is `idle`, `partial`, `restartRequired` or `complete`. `POST /api/library/sync` with `{"action":"start","revision":"…"}` or `"continue"` reads one page of 50 songs from Spotify, saves it and answers with the new progress. The page repeats that until the library is complete.
+
+An error answer is a [problem details](https://www.rfc-editor.org/rfc/rfc9457) object with a `code`:
+
+| Answer | `code` | Meaning |
+| --- | --- | --- |
+| 400 | `invalid_request` | `errors` names each field at fault |
+| 401 | | No valid session, or Spotify wants the listener to sign in again |
+| 403 | `foreign_origin` | Another site's page sent the request |
+| 409 | `sync_busy`, `sync_out_of_date` | Another request is syncing, or `revision` is not the latest |
+| 409 | `library_changed` | Likes changed during the sync; only `start` works now |
+| 415 | | The body is not JSON |
+| 429 | `spotify_rate_limited` | Try again after `Retry-After` seconds |
+| 502 | `spotify_failed`, `spotify_page_unusable` | Spotify did not answer, or sent an incomplete page |
+| 502 | `track_unsupported`, `library_too_large` | A track has no Spotify ID, or there are more than 10,000 songs |
+| 503 | `storage_unavailable` | The database cannot be reached; every route under `/api` answers this |
 
 ### Calls to Spotify
 
@@ -119,7 +140,7 @@ Code that reads from Spotify as a listener uses `ISpotifyWebApi`. It copes with 
 | 429 | Nothing is sent to that Spotify host until `Retry-After` has passed. A wait over 60 seconds, or a sixth limit for one request, is reported instead |
 | 5xx | Up to 3 attempts, with a random wait of at most 1 and then 2 seconds, then the failure is reported. A sign-in's code exchange is not repeated, because a code works once |
 
-Each attempt has 10 seconds; a network failure or timeout is reported at once. Sign-in's requests wait and retry the same way. A bulk read uses `ReadPagesAsync`, which hands over each page with the offset to continue from, so that a sync that stopped does not start over. The refresh lock and the remembered rate limits live in memory, so run one instance of the app.
+Each attempt has 10 seconds; a network failure or timeout is reported at once. Sign-in's requests wait and retry the same way. The library sync reads a single page for each request with `GetAsync` and continues from the offset it saved. A read that runs within one call uses `ReadPagesAsync`, which hands over each page with the offset to continue from. The refresh lock and the remembered rate limits live in memory, so run one instance of the app.
 
 ### Health check
 
@@ -129,9 +150,9 @@ Each attempt has 10 seconds; a network failure or timeout is reported at once. S
 
 | Command | Runs | Needs |
 | --- | --- | --- |
-| `npm test` | frontend tests (Vitest), then backend unit and architecture tests (xUnit), including sign-in and the Spotify client against a fake Spotify, and deletion against a fake database | |
-| `npm run test:integration` | migrations, health check, shutdown, stored sign-ins, token encryption and refresh, resuming a stand-in sync, data deletion, and the container image, against a throwaway PostgreSQL | Docker |
-| `npm run test:e2e` | landing page, installability, offline page, the sign-in redirect and errors, and the "Delete my data" dialog in Chromium, against the published app (Spotify's page, and the signed-in answers, are stubbed) | the .NET SDK, and `npx playwright install chromium` once |
+| `npm test` | frontend tests (Vitest), then backend unit and architecture tests (xUnit), including sign-in and the Spotify client against a fake Spotify, deletion, and the library sync against a fake database | |
+| `npm run test:integration` | migrations, health check, shutdown, stored sign-ins, token encryption and refresh, the library sync, resuming a stand-in read, data deletion, and the container image, against a throwaway PostgreSQL | Docker |
+| `npm run test:e2e` | landing page, installability, offline page, the sign-in redirect and errors, the "Delete my data" dialog and starting a sync in Chromium, against the published app (Spotify's page, and the signed-in answers, are stubbed) | the .NET SDK, and `npx playwright install chromium` once |
 
 ### Container
 
@@ -211,3 +232,7 @@ flowchart TB
 ---
 
 _Generated by `sentinel setup` from `.sentinel/domain.json`._
+
+## Syncing Liked Songs
+
+After signing in, choose **Sync Liked Songs**. TapeCraft reads saved tracks in pages of 50 and reports the number committed after each page. If the page closes during a sync, reopen it and choose **Resume sync**. Choose **Start over** if you changed your likes while the sync was paused. A completed sync can be run again to add new likes and remove unliked tracks. The app stores only the track ID, name, duration, artist names and album name. A Spotify rate limit or unavailable service pauses the sync and leaves the last committed progress available.

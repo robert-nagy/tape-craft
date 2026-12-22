@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using TapeCraft.Domain;
+using TapeCraft.DomainLogic.SignIn;
 
 namespace TapeCraft.Api.Infrastructure.Persistence;
 

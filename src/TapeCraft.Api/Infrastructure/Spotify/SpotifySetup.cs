@@ -1,3 +1,6 @@
+using TapeCraft.DomainLogic.LibrarySync;
+using TapeCraft.DomainLogic.SignIn;
+
 namespace TapeCraft.Api.Infrastructure.Spotify;
 
 public static class SpotifySetup
@@ -13,6 +16,7 @@ public static class SpotifySetup
         services.AddTransient<ISpotify>(provider => provider.GetRequiredService<SpotifyClient>());
         services.AddTransient<SpotifyTokenRefresher>();
         services.AddHttpClient<ISpotifyWebApi, SpotifyWebApi>(http => http.Timeout = AttemptTimeout);
+        services.AddTransient<ILikedSongsReader, SpotifyLikedSongsReader>();
         return services;
     }
 }

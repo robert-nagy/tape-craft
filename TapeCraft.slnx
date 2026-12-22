@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/TapeCraft.Api/TapeCraft.Api.csproj" />
     <Project Path="src/TapeCraft.Domain/TapeCraft.Domain.csproj" />
+    <Project Path="src/TapeCraft.DomainLogic/TapeCraft.DomainLogic.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/TapeCraft.IntegrationTests/TapeCraft.IntegrationTests.csproj" />

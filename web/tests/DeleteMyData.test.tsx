@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DeleteMyData } from '../src/features/delete-my-data/DeleteMyData';
-import { deleteMyData, type DeletionOutcome } from '../src/features/delete-my-data/deleteMyData';
+import { deleteMyData, type DeletionOutcome } from '../src/features/delete-my-data/deleteMyData.api';
 
 // jsdom has the element but not its methods; the browser behaviour is covered by the end-to-end tests.
 beforeAll(() => {
@@ -34,6 +34,12 @@ describe('deleteMyData', () => {
     [504, 'unknown'],
   ])('reads a %i answer as %s', async (code, outcome) => {
     expect(await deleteMyData(status(code))).toBe(outcome);
+  });
+
+  it('knows that nothing was deleted when the storage could not be reached', async () => {
+    const answer = (body: string) => vi.fn(async () => new Response(body, { status: 503 }));
+    expect(await deleteMyData(answer('{"code":"storage_unavailable"}'))).toBe('failed');
+    expect(await deleteMyData(answer('<h1>Unavailable</h1>'))).toBe('unknown');
   });
 
   it('cannot tell what happened when no answer arrives', async () => {

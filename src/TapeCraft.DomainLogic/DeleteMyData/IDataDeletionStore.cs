@@ -1,4 +1,4 @@
-namespace TapeCraft.Api.Infrastructure.Persistence;
+namespace TapeCraft.DomainLogic.DeleteMyData;
 
 /// <summary>Erases what TapeCraft keeps about a listener.</summary>
 public interface IDataDeletionStore

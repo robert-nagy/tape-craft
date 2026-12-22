@@ -6,7 +6,7 @@ namespace TapeCraft.IntegrationTests;
 
 public sealed class MigrationTests : IAsyncLifetime
 {
-    private static readonly string[] Tables = ["analysis", "playlists", "tokens", "tracks", "users"];
+    private static readonly string[] Tables = ["analysis", "library_sync_items", "library_syncs", "playlists", "tokens", "tracks", "users"];
     private readonly PostgreSqlContainer _database = Postgres.Create();
 
     public async ValueTask InitializeAsync() => await _database.StartAsync();
@@ -42,16 +42,17 @@ public sealed class MigrationTests : IAsyncLifetime
 
         var first = await Migrate();
         Assert.True(first.Code == 0, first.Output);
-        Assert.Contains("Applied 3 migration(s)", first.Output);
+        Assert.Contains("Applied 4 migration(s)", first.Output);
         Assert.DoesNotContain("fail", first.Output, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("warn", first.Output, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(Tables, await PublicTables());
-        foreach (var table in new[] { "analysis", "playlists", "tracks" })
+        foreach (var table in new[] { "analysis", "playlists" })
             Assert.Equal(
                 ["id|uuid|NO", "user_id|uuid|NO"],
                 await Query($"SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_name = '{table}' ORDER BY 1"));
+        Assert.Contains("spotify_track_id|text|NO", await Query("SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_name = 'tracks' ORDER BY 1"));
         // No default owner: a row must say whom it belongs to.
-        Assert.Empty(await Query("SELECT table_name FROM information_schema.columns WHERE table_name IN ('analysis', 'playlists', 'tracks') AND column_default IS NOT NULL"));
+        Assert.Empty(await Query("SELECT table_name FROM information_schema.columns WHERE table_name IN ('analysis', 'playlists', 'tracks') AND column_name = 'user_id' AND column_default IS NOT NULL"));
         Assert.Equal(
             ["created_at|timestamp with time zone|NO", "display_name|text|YES", "id|uuid|NO", "spotify_user_id|text|NO"],
             await Query("SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_name = 'users' ORDER BY 1"));
@@ -59,10 +60,10 @@ public sealed class MigrationTests : IAsyncLifetime
             ["access_token|text|NO", "expires_at|timestamp with time zone|NO", "id|uuid|NO", "refresh_token|text|NO", "user_id|uuid|NO"],
             await Query("SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_name = 'tokens' ORDER BY 1"));
         Assert.Equal(
-            ["tokens|ix_tokens_user_id", "users|ix_users_spotify_user_id"],
+            ["tokens|ix_tokens_user_id", "tracks|ix_tracks_user_id_spotify_track_id", "users|ix_users_spotify_user_id"],
             await Query("SELECT tablename, indexname FROM pg_indexes WHERE schemaname = 'public' AND indexdef LIKE 'CREATE UNIQUE INDEX ix_%' ORDER BY 1"));
         Assert.Equal(
-            ["fk_analysis_users_user_id|c", "fk_playlists_users_user_id|c", "fk_tokens_users_user_id|c", "fk_tracks_users_user_id|c"],
+            ["fk_analysis_users_user_id|c", "fk_library_sync_items_users_user_id|c", "fk_library_syncs_users_user_id|c", "fk_playlists_users_user_id|c", "fk_tokens_users_user_id|c", "fk_tracks_users_user_id|c"],
             await Query("SELECT conname, confdeltype FROM pg_constraint WHERE contype = 'f' ORDER BY 1"));
 
         var snapshot = await Query("SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = 'public' ORDER BY 1, 2");

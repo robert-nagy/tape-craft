@@ -1,6 +1,6 @@
 using TapeCraft.Domain;
 
-namespace TapeCraft.Api.Infrastructure.Persistence;
+namespace TapeCraft.DomainLogic.SignIn;
 
 /// <summary>Keeps who signed in and the tokens Spotify granted them.</summary>
 public interface ISignInStore

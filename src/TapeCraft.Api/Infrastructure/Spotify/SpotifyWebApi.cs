@@ -24,6 +24,7 @@ public sealed class SpotifyWebApi(HttpClient http, SpotifySender sender, Spotify
                 // Once: a new token that is refused too would be refused again.
                 response = await SendAsync(address, accessToken, cancellationToken);
             }
+
             return await SpotifyAnswer.ReadAsync<T>(response, What, cancellationToken);
         }
         finally
@@ -53,6 +54,7 @@ public sealed class SpotifyWebApi(HttpClient http, SpotifySender sender, Spotify
                 if (offset < total) throw new SpotifyException($"Spotify returned an empty page at {offset} of {total}");
                 return;
             }
+
             offset += items.Count;
             await storePage(items, offset, cancellationToken);
             if (offset >= total) return;

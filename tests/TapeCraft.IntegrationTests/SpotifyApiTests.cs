@@ -133,7 +133,7 @@ public sealed class SpotifyApiTests : IAsyncLifetime
 
         await InApp(async services =>
         {
-            services.GetRequiredService<TapeCraftDbContext>().Tracks.Add(new TapeCraft.Domain.Track());
+            services.GetRequiredService<TapeCraftDbContext>().Tracks.Add(TapeCraft.Domain.Track.FromSong(ada, new TapeCraft.Domain.LibrarySong("one", "One", 1000, ["Artist"], "Album")));
             return await Me(services, ada);
         });
 

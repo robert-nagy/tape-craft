@@ -42,6 +42,67 @@ namespace TapeCraft.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("analysis", (string)null);
                 });
 
+            modelBuilder.Entity("TapeCraft.Domain.LibrarySync", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("NextOffset")
+                        .HasColumnType("integer")
+                        .HasColumnName("next_offset");
+
+                    b.Property<string>("Phase")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("phase");
+
+                    b.Property<Guid>("Revision")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.Property<int?>("Total")
+                        .HasColumnType("integer")
+                        .HasColumnName("total");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_library_syncs");
+
+                    b.ToTable("library_syncs", (string)null);
+                });
+
+            modelBuilder.Entity("TapeCraft.Domain.LibrarySyncItem", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("SpotifyTrackId")
+                        .HasColumnType("text")
+                        .HasColumnName("spotify_track_id");
+
+                    b.Property<string>("AlbumName")
+                        .HasColumnType("text")
+                        .HasColumnName("album_name");
+
+                    b.PrimitiveCollection<string[]>("ArtistNames")
+                        .HasColumnType("text[]")
+                        .HasColumnName("artist_names");
+
+                    b.Property<int?>("DurationMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_ms");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.HasKey("UserId", "SpotifyTrackId")
+                        .HasName("pk_library_sync_items");
+
+                    b.ToTable("library_sync_items", (string)null);
+                });
+
             modelBuilder.Entity("TapeCraft.Domain.Playlist", b =>
                 {
                     b.Property<Guid>("Id")
@@ -104,6 +165,30 @@ namespace TapeCraft.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("AlbumName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("album_name");
+
+                    b.PrimitiveCollection<string[]>("ArtistNames")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("artist_names");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_ms");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<string>("SpotifyTrackId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("spotify_track_id");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
@@ -111,8 +196,9 @@ namespace TapeCraft.Api.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_tracks");
 
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_tracks_user_id");
+                    b.HasIndex("UserId", "SpotifyTrackId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tracks_user_id_spotify_track_id");
 
                     b.ToTable("tracks", (string)null);
                 });
@@ -155,6 +241,26 @@ namespace TapeCraft.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_analysis_users_user_id");
+                });
+
+            modelBuilder.Entity("TapeCraft.Domain.LibrarySync", b =>
+                {
+                    b.HasOne("TapeCraft.Domain.User", null)
+                        .WithOne()
+                        .HasForeignKey("TapeCraft.Domain.LibrarySync", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_library_syncs_users_user_id");
+                });
+
+            modelBuilder.Entity("TapeCraft.Domain.LibrarySyncItem", b =>
+                {
+                    b.HasOne("TapeCraft.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_library_sync_items_users_user_id");
                 });
 
             modelBuilder.Entity("TapeCraft.Domain.Playlist", b =>

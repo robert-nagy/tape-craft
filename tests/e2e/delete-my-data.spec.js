@@ -25,6 +25,9 @@ test.use({ serviceWorkers: 'block' });
 async function openSignedIn(page, server, status = 204) {
   const deletions = [];
   await page.route('**/api/session', (route) => route.fulfill({ json: { signedIn: true, name: 'Ada' } }));
+  await page.route('**/api/library/sync', (route) => route.fulfill({ json: {
+    phase: 'idle', stored: 0, total: null, revision: '00000000-0000-0000-0000-000000000000',
+  } }));
   await page.route('**/api/my-data', (route) => {
     deletions.push(route.request().method());
     return route.fulfill({ status });
@@ -35,6 +38,20 @@ async function openSignedIn(page, server, status = 204) {
 }
 
 const ask = (page) => page.getByRole('button', { name: 'Delete my data' });
+
+test('a listener starts a sync and sees the committed count', async ({ page, server }) => {
+  await openSignedIn(page, server);
+  await page.route('**/api/library/sync', async (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: {
+      phase: 'idle', stored: 0, total: null, revision: '00000000-0000-0000-0000-000000000000',
+    } });
+    return route.fulfill({ json: {
+      phase: 'complete', stored: 2, total: 2, revision: '11111111-1111-1111-1111-111111111111',
+    } });
+  });
+  await page.getByRole('button', { name: 'Sync Liked Songs' }).click();
+  await expect(page.getByRole('status').last()).toHaveText('2 of 2');
+});
 
 test('AC-1, AC-2: a signed-in listener finds the action and is told that saved playlists stay', async ({ page, server }) => {
   const deletions = await openSignedIn(page, server);
@@ -84,7 +101,7 @@ test('a second Escape does not close the dialog while the deletion is running', 
   await expect(page.getByRole('button', { name: 'Deleting…' })).toBeDisabled();
 
   answer();
-  await expect(page.getByRole('status')).toHaveText('Your data has been deleted.');
+  await expect(page.getByRole('status').first()).toHaveText('Your data has been deleted.');
   await expect(page.getByRole('dialog')).toBeHidden();
 });
 
@@ -104,7 +121,7 @@ test('AC-7: after the deletion the page is signed out and offers to sign in agai
   await ask(page).click();
   await page.getByRole('button', { name: 'Delete permanently' }).click();
 
-  await expect(page.getByRole('status')).toHaveText('Your data has been deleted.');
+  await expect(page.getByRole('status').first()).toHaveText('Your data has been deleted.');
   await expect(page.getByRole('link', { name: 'Sign in with Spotify' })).toBeVisible();
   await expect(ask(page)).toBeHidden();
   expect(deletions).toEqual(['DELETE']);

@@ -13,6 +13,7 @@ public static class PersistenceSetup
         services.AddSingleton<IDatabaseProbe, NpgsqlDatabaseProbe>();
         services.AddScoped<ISignInStore, EfSignInStore>();
         services.AddScoped<IDataDeletionStore, EfDataDeletionStore>();
+        services.AddScoped<ILibrarySyncStore, EfLibrarySyncStore>();
         services.AddScoped<IListenerLookup, EfListenerLookup>();
         services.AddSingleton<ISpotifyTokenStore, EfSpotifyTokenStore>();
         services.AddSingleton(TimeProvider.System);

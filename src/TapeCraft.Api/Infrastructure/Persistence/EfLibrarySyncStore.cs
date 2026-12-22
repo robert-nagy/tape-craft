@@ -44,24 +44,28 @@ public sealed class EfLibrarySyncStore(TapeCraftDbContext db) : ILibrarySyncStor
     private IQueryable<LibrarySyncItem> ItemsOf(Guid userId) => db.LibrarySyncItems.Where(item => item.UserId == userId);
 
     /// <summary>Keeps the details only of songs the library does not have, which <see cref="PublishAsync"/> adds.</summary>
-    private async Task AddItemsAsync(Guid userId, IReadOnlyList<LibrarySong> songs, CancellationToken cancellationToken)
+    private async Task AddItemsAsync(Guid userId, IReadOnlyList<PositionedSong> songs, CancellationToken cancellationToken)
     {
-        var ids = songs.Select(song => song.SpotifyTrackId).ToArray();
+        var ids = songs.Select(positioned => positioned.Song.SpotifyTrackId).ToArray();
         var known = await db.Tracks.Where(track => track.UserId == userId && ids.Contains(track.SpotifyTrackId))
             .Select(track => track.SpotifyTrackId)
             .ToHashSetAsync(cancellationToken);
 
-        db.LibrarySyncItems.AddRange(songs.Select(song => known.Contains(song.SpotifyTrackId)
-            ? new LibrarySyncItem { UserId = userId, SpotifyTrackId = song.SpotifyTrackId }
-            : new LibrarySyncItem
-            {
-                UserId = userId,
-                SpotifyTrackId = song.SpotifyTrackId,
-                Name = song.Name,
-                DurationMs = song.DurationMs,
-                ArtistNames = song.ArtistNames,
-                AlbumName = song.AlbumName,
-            }));
+        db.LibrarySyncItems.AddRange(songs.Select(positioned => ToItem(userId, positioned, known.Contains(positioned.Song.SpotifyTrackId))));
+    }
+
+    private static LibrarySyncItem ToItem(Guid userId, PositionedSong positioned, bool known)
+    {
+        var (position, song) = positioned;
+        var item = new LibrarySyncItem { UserId = userId, Position = position, SpotifyTrackId = song.SpotifyTrackId };
+        if (known) return item;
+
+        item.Name = song.Name;
+        item.DurationMs = song.DurationMs;
+        item.ArtistNames = song.ArtistNames;
+        item.AlbumName = song.AlbumName;
+
+        return item;
     }
 
     /// <summary>Makes the library match the songs that were read.</summary>
@@ -73,8 +77,15 @@ public sealed class EfLibrarySyncStore(TapeCraftDbContext db) : ILibrarySyncStor
         var ids = items.Select(item => item.SpotifyTrackId).ToArray();
         await db.Tracks.Where(track => track.UserId == userId && !ids.Contains(track.SpotifyTrackId)).ExecuteDeleteAsync(cancellationToken);
 
-        db.Tracks.AddRange(items.Where(item => item.Name is not null).Select(item => Track.FromSong(
-            userId, new LibrarySong(item.SpotifyTrackId, item.Name!, item.DurationMs!.Value, item.ArtistNames!, item.AlbumName!))));
+        // One statement, because a new like moves every song after it.
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            UPDATE tracks SET position = item.position FROM library_sync_items item
+            WHERE tracks.user_id = {userId} AND item.user_id = {userId} AND item.spotify_track_id = tracks.spotify_track_id
+            """, cancellationToken);
+
+        db.Tracks.AddRange(items.Where(item => item.Name is not null).Select(item => Track.FromSong(userId, new PositionedSong(
+            item.Position, new LibrarySong(item.SpotifyTrackId, item.Name!, item.DurationMs!.Value, item.ArtistNames!, item.AlbumName!)))));
         db.LibrarySyncItems.RemoveRange(items);
         await db.SaveChangesAsync(cancellationToken);
     }

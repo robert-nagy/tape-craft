@@ -35,7 +35,7 @@ public enum PageVerdict
 }
 
 /// <param name="Songs">The songs to save; empty unless the page was accepted.</param>
-public sealed record PageResult(PageVerdict Verdict, IReadOnlyList<LibrarySong> Songs);
+public sealed record PageResult(PageVerdict Verdict, IReadOnlyList<PositionedSong> Songs);
 
 /// <summary>How far a listener's Liked Songs have been read, and the rules for reading the next page.</summary>
 public sealed class SyncProgress
@@ -93,12 +93,13 @@ public sealed class SyncProgress
         var ids = songs.Select(song => song.SpotifyTrackId).ToHashSet();
         if (ids.Count != songs.Length || ids.Overlaps(alreadyRead)) return Changed();
 
+        var positioned = songs.Select((song, index) => new PositionedSong(NextOffset + index, song)).ToArray();
         Total = total;
         NextOffset += songs.Length;
         Phase = NextOffset == total ? SyncPhase.Complete : SyncPhase.Partial;
         Revision = Guid.NewGuid();
 
-        return new PageResult(PageVerdict.Accepted, songs);
+        return new PageResult(PageVerdict.Accepted, positioned);
     }
 
     private PageResult Changed()

@@ -13,7 +13,7 @@ public interface ILibrarySyncStore
 
     /// <summary>
     /// Saves one step, all or nothing. A complete sync also replaces the library: new songs are added, songs that
-    /// were not read are removed, and the others are left untouched.
+    /// were not read are removed, and of the others only the position changes.
     /// </summary>
     Task<SaveResult> SaveAsync(SyncStep step, CancellationToken cancellationToken);
 }
@@ -33,4 +33,4 @@ public enum SaveResult
 /// <param name="ExpectedRevision">The revision the step was made from.</param>
 /// <param name="StartsOver">Whether the pages saved earlier are dropped first.</param>
 /// <param name="Songs">The songs of the page.</param>
-public sealed record SyncStep(SyncProgress Progress, Guid ExpectedRevision, bool StartsOver, IReadOnlyList<LibrarySong> Songs);
+public sealed record SyncStep(SyncProgress Progress, Guid ExpectedRevision, bool StartsOver, IReadOnlyList<PositionedSong> Songs);

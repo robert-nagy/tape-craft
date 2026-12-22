@@ -1,6 +1,6 @@
 # RFC: Show synced songs on a rolling tape, with a profile menu
 
-> Issue: #18 | Created: 2026-12-23 | Status: Draft
+> Issue: #18 | Created: 2026-12-23 | Status: Approved
 
 ## Summary
 
@@ -80,14 +80,24 @@ The picture's link goes into the encrypted session cookie, next to the name that
 
 One migration:
 
-- `tracks.position`: a number that may be empty, because the order of libraries synced earlier is unknown. Those songs are listed in the order they were stored until the next sync.
+- `tracks.position`: a number that may be empty, because the order of libraries synced earlier is unknown. Those songs are listed in a fixed order, roughly the one they were stored in, until the next sync.
 - `library_sync_items.position`: a required number.
 - Both must be 0 or higher, and both tables get an index on listener and position.
-- Unfinished syncs are dropped, because their saved pages have no order. Those listeners start their sync again. Finished libraries are kept.
+- Unfinished syncs are dropped, because their saved pages have no order. Listeners who already have a library are back to it, marked as synced; the others start their sync again. Finished libraries are kept.
 
 A completed sync now also updates the position of songs the library already had. Their other details stay untouched, as today.
 
-The migration builds on `AddLibrarySyncChecks` from #19, so #19 has to be merged first.
+The migration builds on `AddLibrarySyncChecks` from #19.
+
+## Changes since approval
+
+Found when the design was checked against the code. The maintainer accepted these on 2026-12-23:
+
+- The migration keeps listeners with a library out of the "blank tape" state, as described under "Data changes".
+- During a second sync the list takes the details of songs the library already has from `tracks`, because the sync stores only their IDs. The sync's phase and the songs are read from one database snapshot, so the last page of a sync cannot make the list look empty.
+- States the screen table leaves out: while the session or progress loads, or cannot be read, the tape shows with the existing message. A library that changed offers only "Start over". An empty library shows the blank tape and says that no Liked Songs were found. A failed log-out or song page says so.
+- Reduced motion is tested end to end, because the frontend tests do not apply CSS.
+- `offline.html` keeps its centred layout through a class of its own, because it shares `styles.css`.
 
 ## Test plan
 
@@ -115,4 +125,4 @@ None.
 
 ## Approval
 
-- [ ] Design reviewed and approved. Implementation does not start until this is checked.
+- [x] Design reviewed and approved. Implementation does not start until this is checked.

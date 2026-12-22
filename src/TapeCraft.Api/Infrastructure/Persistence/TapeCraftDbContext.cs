@@ -39,18 +39,26 @@ public sealed class TapeCraftDbContext(DbContextOptions<TapeCraftDbContext> opti
         modelBuilder.Entity<Track>().Property(t => t.Name).IsRequired();
         modelBuilder.Entity<Track>().Property(t => t.ArtistNames).IsRequired();
         modelBuilder.Entity<Track>().Property(t => t.AlbumName).IsRequired();
-        modelBuilder.Entity<Track>().ToTable(table => table.HasCheckConstraint("ck_tracks_duration_ms", "duration_ms >= 0"));
+        // Not unique: a sync moves many songs at once, and they would collide on the way.
+        modelBuilder.Entity<Track>().HasIndex(t => new { t.UserId, t.Position });
+        modelBuilder.Entity<Track>().ToTable(table =>
+        {
+            table.HasCheckConstraint("ck_tracks_duration_ms", "duration_ms >= 0");
+            table.HasCheckConstraint("ck_tracks_position", "position >= 0");
+        });
         modelBuilder.Entity<SyncProgress>().HasKey(s => s.UserId);
         modelBuilder.Entity<SyncProgress>().HasOne<User>().WithOne().HasForeignKey<SyncProgress>(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
         // Stored as partial, restartRequired or complete.
         modelBuilder.Entity<SyncProgress>().Property(s => s.Phase).HasConversion(
             phase => JsonNamingPolicy.CamelCase.ConvertName(phase.ToString()), stored => Enum.Parse<SyncPhase>(stored, true));
         modelBuilder.Entity<LibrarySyncItem>().HasKey(i => new { i.UserId, i.SpotifyTrackId });
+        modelBuilder.Entity<LibrarySyncItem>().HasIndex(i => new { i.UserId, i.Position });
         modelBuilder.Entity<LibrarySyncItem>().ToTable(table =>
         {
             // All of a song's details or none: a song the library already has is staged by its ID alone.
             table.HasCheckConstraint("ck_library_sync_items_details", "num_nulls(name, duration_ms, artist_names, album_name) IN (0, 4)");
             table.HasCheckConstraint("ck_library_sync_items_duration_ms", "duration_ms >= 0");
+            table.HasCheckConstraint("ck_library_sync_items_position", "position >= 0");
         });
         modelBuilder.Entity<LibrarySyncItem>().HasOne<User>().WithMany().HasForeignKey(i => i.UserId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<Analysis>().HasOne<User>().WithMany().HasForeignKey(a => a.UserId).OnDelete(DeleteBehavior.Cascade);

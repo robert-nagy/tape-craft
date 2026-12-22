@@ -21,6 +21,18 @@ public sealed class SyncProgressTests
     }
 
     [Fact]
+    public void Songs_keep_their_place_in_the_whole_library()
+    {
+        var progress = Started();
+
+        var first = progress.Read(Songs.Page(70, 0, 50), Nothing).Songs;
+        var second = progress.Read(Songs.Page(70, 50, 20), Songs.Ids(0, 50)).Songs;
+
+        Assert.Equal(Enumerable.Range(0, 70), first.Concat(second).Select(song => song.Position));
+        Assert.Equal((50, "song-50"), (second[0].Position, second[0].Song.SpotifyTrackId));
+    }
+
+    [Fact]
     public void A_short_final_page_completes()
     {
         var progress = At(100, of: 120);

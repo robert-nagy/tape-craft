@@ -41,6 +41,8 @@ export function useLibrarySync({ onSignedOut, load = fetchSyncStatus, sync = syn
   const [waitSeconds, setWaitSeconds] = useState<number | null>(null);
   // Counts how often the saved songs may have become others, so that a list of them can begin anew.
   const [reading, setReading] = useState(0);
+  // The revision that the songs shown now belong to; null when they are gone.
+  const shown = useRef<string | null>(null);
   const mounted = useRef(true);
   // A ref, so that the loop sees the wish while it waits for a page.
   const stopWanted = useRef(false);
@@ -72,7 +74,9 @@ export function useLibrarySync({ onSignedOut, load = fetchSyncStatus, sync = syn
       return;
     }
 
-    setReading((count) => count + 1);
+    const revision = answer.kind === 'status' ? answer.status.revision : null;
+    if (revision !== shown.current) setReading((count) => count + 1);
+    shown.current = revision;
     setStatus(answer.kind === 'status' ? answer.status : null);
     setProblem(answer.kind === 'status' ? why : unavailable);
   }
@@ -113,23 +117,27 @@ export function useLibrarySync({ onSignedOut, load = fetchSyncStatus, sync = syn
       }
 
       current = answer.status;
+      shown.current = current.revision;
       next = 'continue';
       setStatus(current);
       if (current.phase === 'complete' || stopWanted.current) return;
     }
   }
 
+  const waiting = waitSeconds !== null;
+
   function start() {
-    if (!status) return;
+    if (!status || waiting) return;
 
     // The tape is wound back at once; if the first page fails, the reloaded progress brings the songs back.
     setReading((count) => count + 1);
+    shown.current = null;
     setStatus({ ...status, phase: 'partial', stored: 0, total: null });
     void run('start', status);
   }
 
   function resume() {
-    if (status) void run('continue', status);
+    if (status && !waiting) void run('continue', status);
   }
 
   /** Lets the page being read be saved, and asks for no further one. */
@@ -140,7 +148,7 @@ export function useLibrarySync({ onSignedOut, load = fetchSyncStatus, sync = syn
 
   const limited = waitSeconds === null ? null : `Spotify is limiting requests. Try again in ${duration(waitSeconds)}.`;
 
-  return { status, running, stopping, waiting: waitSeconds !== null, message: problem ?? limited, reading, start, resume, stop };
+  return { status, running, stopping, waiting, message: problem ?? limited, reading, start, resume, stop };
 }
 
 function duration(seconds: number): string {

@@ -3,6 +3,7 @@ import type { fetchSongs } from './features/library-songs/librarySongs.api';
 import { SyncAnnouncement } from './features/library-sync/SyncAnnouncement';
 import { SyncControls } from './features/library-sync/SyncControls';
 import { syncSummary } from './features/library-sync/syncSummary';
+import { useMainButton } from './features/library-sync/useMainButton';
 import { useLibrarySync, type SyncRequests } from './features/library-sync/useLibrarySync';
 import { BlankTape } from './features/tape/BlankTape';
 import { Tape } from './features/tape/Tape';
@@ -17,6 +18,7 @@ type Props = SyncRequests & {
 export function LibraryScreen({ onSignedOut, loadSongs, ...requests }: Props) {
   const sync = useLibrarySync({ onSignedOut, ...requests });
   const { status, running, message } = sync;
+  const mainButton = useMainButton(running);
   const alert = message && (
     <p role="alert" className="message">
       {message}
@@ -37,7 +39,7 @@ export function LibraryScreen({ onSignedOut, loadSongs, ...requests }: Props) {
                   ? 'Spotify has no Liked Songs for you yet. Like some there, then sync again.'
                   : 'Sync your Liked Songs from Spotify. They show up here as they arrive.'}
               </p>
-              <button type="button" className="primary" disabled={sync.waiting} onClick={sync.start}>
+              <button ref={mainButton} type="button" className="primary" aria-disabled={sync.waiting} onClick={sync.start}>
                 Sync Liked Songs
               </button>
             </>
@@ -59,7 +61,7 @@ export function LibraryScreen({ onSignedOut, loadSongs, ...requests }: Props) {
           <h2>{title}</h2>
           <p>{count}</p>
         </div>
-        <SyncControls sync={sync} phase={status.phase} />
+        <SyncControls sync={sync} phase={status.phase} mainButton={mainButton} />
       </section>
       {alert}
       {!running && status.phase === 'partial' && (

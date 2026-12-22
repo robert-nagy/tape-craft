@@ -353,6 +353,8 @@ p.message {
   height: max(260px, calc(100vh - 380px));
   max-height: 100vh;
   overflow-y: auto;
+  /* Keeps a focused song out from under the header. */
+  scroll-padding-top: 48px;
 }
 
 .songs .scroll:focus-visible {

@@ -1,22 +1,18 @@
-import { useEffect, useRef } from 'react';
+import type { RefObject } from 'react';
 import type { SyncPhase } from './librarySync.api';
 import type { LibrarySync } from './useLibrarySync';
 
-/** Stops, resumes or repeats a sync. */
-export function SyncControls({ sync, phase }: { sync: LibrarySync; phase: SyncPhase }) {
-  const { running, stopping, waiting, start, resume, stop } = sync;
-  const main = useRef<HTMLButtonElement>(null);
+type Props = { sync: LibrarySync; phase: SyncPhase; mainButton: RefObject<HTMLButtonElement | null> };
 
-  // The button that started the sync went away with the blank tape, and the focus with it.
-  useEffect(() => {
-    if (running && document.activeElement === document.body) main.current?.focus();
-  }, []);
+/** Stops, resumes or repeats a sync. */
+export function SyncControls({ sync, phase, mainButton }: Props) {
+  const { running, stopping, waiting, start, resume, stop } = sync;
 
   if (running) {
     return (
       <div className="actions">
-        {/* Not disabled while stopping, because a disabled button loses the focus. */}
-        <button key="main" ref={main} type="button" aria-disabled={stopping} onClick={() => !stopping && stop()}>
+        {/* None of these is ever disabled, only marked so, because a disabled button loses the focus. */}
+        <button key="main" ref={mainButton} type="button" aria-disabled={stopping} onClick={() => !stopping && stop()}>
           {stopping ? 'Stopping…' : 'Stop'}
         </button>
       </div>
@@ -26,15 +22,16 @@ export function SyncControls({ sync, phase }: { sync: LibrarySync; phase: SyncPh
   return (
     <div className="actions">
       {phase === 'partial' && (
-        <button key="main" ref={main} type="button" className="primary" disabled={waiting} onClick={resume}>
+        <button key="main" ref={mainButton} type="button" className="primary" aria-disabled={waiting} onClick={resume}>
           Resume
         </button>
       )}
       <button
         key={phase === 'partial' ? 'again' : 'main'}
+        ref={phase === 'partial' ? undefined : mainButton}
         type="button"
         className={phase === 'restartRequired' ? 'primary' : undefined}
-        disabled={waiting}
+        aria-disabled={waiting}
         onClick={start}
       >
         {phase === 'complete' ? 'Sync again' : 'Start over'}

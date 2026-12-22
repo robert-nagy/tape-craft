@@ -29,6 +29,7 @@ async function setUp(loads: StatusAnswer[], syncs: (SyncAnswer | Promise<SyncAns
 }
 
 const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement;
+const unavailable = (name: string) => button(name).getAttribute('aria-disabled') === 'true';
 const click = (name: string) => act(async () => void fireEvent.click(button(name)));
 /** The count next to the tape. */
 const progress = () => document.querySelector('.now p')?.textContent;
@@ -50,7 +51,7 @@ describe('LibraryScreen', () => {
     const { sync } = await setUp([status(idle)]);
     expect(heading()).toBe('Your tape is blank');
     expect(reels()).toEqual([50, 32]);
-    expect(button('Sync Liked Songs').disabled).toBe(false);
+    expect(unavailable('Sync Liked Songs')).toBe(false);
     expect(sync).not.toHaveBeenCalled();
   });
 
@@ -60,7 +61,7 @@ describe('LibraryScreen', () => {
 
     await waitFor(() => expect(progress()).toBe('120 songs'));
     expect(sync.mock.calls).toEqual([['start', 'r0'], ['continue', 'r1'], ['continue', 'r2']]);
-    expect(button('Sync again').disabled).toBe(false);
+    expect(unavailable('Sync again')).toBe(false);
   });
 
   it('resumes or starts over from saved progress', async () => {
@@ -124,17 +125,20 @@ describe('LibraryScreen', () => {
 
   it('waits as long as Spotify asks before it can be tried again', async () => {
     vi.useFakeTimers();
-    await setUp([status(partial), status(partial)], [{ kind: 'rate-limited', retryAfterSeconds: 90 }, saved(at('complete', 120, 120, 'r2'))]);
+    const { sync } = await setUp([status(partial), status(partial)], [{ kind: 'rate-limited', retryAfterSeconds: 90 }, saved(at('complete', 120, 120, 'r2'))]);
     await click('Resume');
 
     expect(screen.getByRole('alert').textContent).toMatch(/Try again in 2 minutes/);
-    expect([button('Resume').disabled, button('Start over').disabled]).toEqual([true, true]);
+    expect([unavailable('Resume'), unavailable('Start over')]).toEqual([true, true]);
+    await click('Resume');
+    await click('Start over');
+    expect(sync).toHaveBeenCalledTimes(1);
 
     await act(async () => vi.advanceTimersByTime(89_000));
-    expect(button('Resume').disabled).toBe(true);
+    expect(unavailable('Resume')).toBe(true);
 
     await act(async () => vi.advanceTimersByTime(1_000));
-    expect(button('Resume').disabled).toBe(false);
+    expect(unavailable('Resume')).toBe(false);
     expect(screen.queryByRole('alert')).toBeNull();
 
     await click('Resume');
@@ -264,6 +268,55 @@ describe('LibraryScreen', () => {
   it('offers only to start over when the library changed on the first page', async () => {
     await setUp([status(at('restartRequired', 0, null, 'r5'))]);
     expect(screen.getAllByRole('button').map((entry) => entry.textContent)).toEqual(['Start over']);
+    expect(progress()).toBe('No songs saved yet');
+  });
+
+  it('moves the focus on when the button that was pressed goes away', async () => {
+    const page = held();
+    await setUp([status(partial)], [page.promise]);
+    expect(document.activeElement).toBe(document.body);
+    button('Start over').focus();
+    await click('Start over');
+    expect(document.activeElement).toBe(button('Stop'));
+    cleanup();
+
+    const first = held();
+    await setUp([status(idle), status(idle)], [first.promise]);
+    button('Sync Liked Songs').focus();
+    await click('Sync Liked Songs');
+    await first.give({ kind: 'problem', problem: 'spotify-failed' });
+    expect(document.activeElement).toBe(button('Sync Liked Songs'));
+  });
+
+  it.each([
+    [idle, 'Sync Liked Songs', 'Sync Liked Songs'],
+    [partial, 'Resume', 'Resume'],
+  ])('keeps the focus when Spotify limits requests (%#)', async (from, pressed, afterwards) => {
+    const page = held();
+    await setUp([status(from), status(from)], [page.promise]);
+    button(pressed).focus();
+    await click(pressed);
+    expect(document.activeElement).toBe(button('Stop'));
+    await page.give({ kind: 'rate-limited', retryAfterSeconds: 90 });
+    expect(document.activeElement).toBe(button(afterwards));
+    // jsdom leaves the focus on a disabled button, browsers do not.
+    expect(button(afterwards).disabled).toBe(false);
+  });
+
+  it('keeps the list when a failed page changed nothing, and renews it when another tab moved on', async () => {
+    vi.useFakeTimers();
+    const { loadSongs } = await setUp(
+      [status(partial), status(partial), status(at('partial', 100, 120, 'r7'))],
+      [{ kind: 'problem', problem: 'spotify-failed' }, { kind: 'problem', problem: 'out-of-date' }],
+    );
+    await act(async () => vi.advanceTimersByTime(100));
+    await click('Resume');
+    await act(async () => vi.advanceTimersByTime(100));
+    expect(loadSongs.mock.calls).toEqual([[0]]);
+
+    await click('Resume');
+    await act(async () => vi.advanceTimersByTime(100));
+    expect(loadSongs.mock.calls).toEqual([[0], [0]]);
   });
 
   it('empties the list when it starts over, and brings it back when that fails', async () => {

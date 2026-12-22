@@ -102,6 +102,21 @@ test('AC-12: a list of 10,000 songs scrolls to its end with few rows and request
   await expect(songLink(page, 'Song 1')).toBeInViewport();
 });
 
+test('going back through the songs with the keyboard never hides the focus under the header', async ({ page, server }) => {
+  await stubLibrary(page, { total: 200, stored: 200 });
+  await page.goto(server.url);
+  await expect(songLink(page, 'Song 1')).toBeVisible();
+  await list(page).evaluate((element) => element.scrollTo(0, 40 * 56 + 20));
+  await songLink(page, 'Song 44').focus();
+
+  const header = await page.getByRole('columnheader', { name: 'Song' }).boundingBox();
+  for (let presses = 0; presses < 12; presses++) {
+    await page.keyboard.press('Shift+Tab');
+    const focused = await page.locator('a:focus').boundingBox();
+    expect(focused.y).toBeGreaterThanOrEqual(header.y + header.height);
+  }
+});
+
 test('AC-3: a picture that cannot be loaded gives way to an initial', async ({ page, server }) => {
   await page.route('https://i.scdn.co/**', (route) => route.abort());
   await stubLibrary(page, { total: 10, pictureUrl: 'https://i.scdn.co/image/gone' });

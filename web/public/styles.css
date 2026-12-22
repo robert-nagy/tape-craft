@@ -1,59 +1,78 @@
 :root {
   color-scheme: dark;
+  --plum: #1f1d2b;
+  --deep: #17151f;
+  --raised: #2d2a3d;
+  --line: #474259;
+  --cream: #f4f1ea;
+  --dim: #b9b4c6;
+  --tape: #ffb454;
+  --ink: #26222f;
+  --faded-ink: #655f70;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  display: grid;
-  place-items: center;
-  background: #1f1d2b;
-  color: #f4f1ea;
+  background: var(--plum);
+  color: var(--cream);
   font-family: system-ui, sans-serif;
   line-height: 1.5;
 }
 
-main {
+h2 {
+  margin: 0;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+a {
+  color: var(--tape);
+}
+
+/* The page of the service worker, which has no top bar. */
+.offline {
+  display: grid;
+  place-items: center;
+}
+
+.offline main {
   max-width: 32rem;
   padding: 1.5rem;
   text-align: center;
 }
 
-a {
-  color: #ffb454;
-}
+/* Buttons */
 
-.button {
-  display: inline-block;
-  margin-top: 0.5rem;
-  padding: 0.6rem 1.2rem;
-  border-radius: 999px;
-  background: #1db954;
-  color: #0b0b0b;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-button {
-  padding: 0.6rem 1.2rem;
-  border: 1px solid #f4f1ea;
+button,
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 1.25rem;
+  border: 1px solid var(--dim);
   border-radius: 999px;
   background: transparent;
   color: inherit;
   font: inherit;
   font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.button:focus-visible,
-button:focus-visible {
-  outline: 3px solid #f4f1ea;
-  outline-offset: 2px;
+.primary {
+  border-color: var(--tape);
+  background: var(--tape);
+  color: var(--plum);
 }
 
 button.danger {
@@ -62,20 +81,19 @@ button.danger {
   color: #0b0b0b;
 }
 
-dialog {
-  box-sizing: border-box;
-  width: calc(100% - 2rem);
-  max-width: 28rem;
-  padding: 1.5rem;
-  border: 1px solid #55506e;
-  border-radius: 1rem;
-  background: #2a2739;
-  color: #f4f1ea;
-  text-align: center;
+button:disabled,
+button[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
 }
 
-dialog::backdrop {
-  background: rgb(0 0 0 / 0.6);
+:focus-visible {
+  outline: 3px solid var(--tape);
+  outline-offset: 2px;
+}
+
+.primary:focus-visible {
+  outline-color: var(--cream);
 }
 
 .actions {
@@ -85,6 +103,452 @@ dialog::backdrop {
   gap: 0.75rem;
 }
 
+/* Top bar */
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  height: 64px;
+  padding: 0 1.25rem;
+  background: var(--deep);
+}
+
+.top h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.top h1 svg {
+  width: 42px;
+}
+
+.profile {
+  position: relative;
+  min-width: 0;
+}
+
+.profile > button {
+  gap: 0.6rem;
+  max-width: 100%;
+  padding: 0 0.75rem 0 0.3rem;
+  border-color: transparent;
+}
+
+.profile > button:hover {
+  background: var(--raised);
+}
+
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #6fa8a0;
+  color: var(--deep);
+  object-fit: cover;
+}
+
+.profile .name {
+  overflow: hidden;
+  max-width: 16rem;
+  text-overflow: ellipsis;
+}
+
+.chevron {
+  flex: none;
+  width: 10px;
+}
+
+[role='menu'] {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 230px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: 0 14px 34px rgb(0 0 0 / 0.5);
+}
+
+[role='menuitem'] {
+  justify-content: flex-start;
+  width: 100%;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+[role='menuitem']:hover,
+[role='menuitem']:focus-visible {
+  background: #3b374f;
+}
+
+[role='menuitem'].dangerous {
+  color: #ff9d9d;
+}
+
+/* Messages */
+
+.message {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+.message > p,
+p.message {
+  padding-block: 0.75rem;
+  margin-block: 0;
+}
+
 [role='alert'] {
-  color: #ffb454;
+  color: var(--tape);
+}
+
+.visually-hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The cassette */
+
+.tape {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.tape .wound {
+  transition: r 0.6s;
+}
+
+.tape .reel {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.tape .pencil {
+  transform-origin: 216px 90px;
+}
+
+.winding .reel {
+  animation: turn 2.4s linear infinite;
+}
+
+.winding .pencil {
+  animation: wobble 2.4s linear infinite;
+}
+
+.winding .sides {
+  animation: roll 1.2s linear infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes wobble {
+  25% {
+    transform: rotate(-2deg);
+  }
+
+  75% {
+    transform: rotate(2deg);
+  }
+}
+
+/* One repeat of the pencil's three sides. */
+@keyframes roll {
+  to {
+    transform: translateY(24px);
+  }
+}
+
+.blank {
+  display: grid;
+  justify-items: center;
+  padding: 2.75rem 1.25rem 3.5rem;
+  text-align: center;
+}
+
+.blank .tape {
+  max-width: 330px;
+}
+
+.blank h2 {
+  margin: 1.6rem 0 0.5rem;
+  font-size: 2rem;
+}
+
+.blank p {
+  max-width: 42ch;
+  margin: 0 0 1.4rem;
+  color: var(--dim);
+}
+
+/* The sync */
+
+.now {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.25rem;
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1rem 1.25rem 1.25rem;
+}
+
+.now h2 {
+  font-size: 1.5rem;
+}
+
+.now p {
+  margin: 0.2rem 0 0;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The song list */
+
+.songs {
+  overflow: hidden;
+  width: calc(100% - 2.5rem);
+  max-width: 57.5rem;
+  margin: 0 auto 1.25rem;
+  border-radius: 10px;
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.songs .stripe {
+  height: 10px;
+  background: #ddd6c8;
+}
+
+.songs .stripe i {
+  display: block;
+  height: 100%;
+  background: var(--tape);
+  transition: width 0.5s;
+}
+
+/* Never taller than the window: useVisibleRows.ts relies on it. */
+.songs .scroll {
+  height: max(260px, calc(100vh - 380px));
+  max-height: 100vh;
+  overflow-y: auto;
+}
+
+.songs .scroll:focus-visible {
+  outline-color: #a85b00;
+  outline-offset: -3px;
+}
+
+.songs table {
+  width: 100%;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.songs th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 0.6rem 0.75rem;
+  background: var(--cream);
+  box-shadow: 0 1px #cfc7b8;
+  color: var(--faded-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+/* The height matches rowHeight in LibrarySongs.tsx. */
+.songs td {
+  overflow: hidden;
+  height: 56px;
+  padding: 0 0.75rem;
+  box-shadow: inset 0 -1px #e0d9cb;
+  font-size: 15px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.songs .gap td {
+  height: auto;
+  padding: 0;
+  box-shadow: none;
+}
+
+.songs td a,
+.songs td span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.songs td a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.songs td a:hover,
+.songs td a:focus-visible {
+  text-decoration: underline;
+}
+
+.songs td a:focus-visible {
+  outline-color: #a85b00;
+  outline-offset: -3px;
+}
+
+.songs td span {
+  color: var(--faded-ink);
+  font-size: 14px;
+}
+
+.songs .position,
+.songs .length {
+  width: 4.5rem;
+  color: var(--faded-ink);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.songs .new td {
+  animation: ink 0.9s ease-out;
+}
+
+@keyframes ink {
+  from {
+    background: #ffd9a1;
+  }
+}
+
+.songs .more {
+  margin: 0;
+  padding: 1rem;
+  color: var(--faded-ink);
+  text-align: center;
+}
+
+.songs [role='alert'] {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid #cfc7b8;
+  color: #8a2c12;
+}
+
+.songs .source {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid #cfc7b8;
+  color: var(--faded-ink);
+  font-size: 0.85rem;
+}
+
+/* Dialogs */
+
+dialog {
+  width: calc(100% - 2rem);
+  max-width: 28rem;
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--raised);
+  color: var(--cream);
+  text-align: center;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+@media (max-width: 560px) {
+  .top {
+    padding: 0 0.75rem;
+  }
+
+  .top h1 {
+    gap: 0.5rem;
+    font-size: 1.05rem;
+  }
+
+  .top h1 svg {
+    width: 34px;
+  }
+
+  .top .primary {
+    padding: 0 0.85rem;
+    font-size: 0.9rem;
+  }
+
+  .profile .name {
+    max-width: 90px;
+  }
+
+  .blank h2 {
+    font-size: 1.7rem;
+  }
+
+  .now {
+    grid-template-columns: 136px minmax(0, 1fr);
+    gap: 0.9rem;
+    padding-inline: 0.75rem;
+  }
+
+  .now h2 {
+    font-size: 1.3rem;
+  }
+
+  .now .actions {
+    grid-column: 1 / -1;
+  }
+
+  .now .actions button {
+    flex: 1;
+  }
+
+  .songs {
+    width: calc(100% - 1.5rem);
+  }
+
+  .songs .album {
+    display: none;
+  }
+
+  .songs .position {
+    width: 3.75rem;
+    padding-left: 0.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

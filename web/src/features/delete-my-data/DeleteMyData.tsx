@@ -5,20 +5,24 @@ const problems = {
   failed: 'Nothing was deleted. Please try again.',
   unknown:
     'We got no clear answer from TapeCraft, so we cannot tell whether your data was deleted. ' +
-    'Reload the page: if you are still signed in, try again.',
+    'Reload the page: if you are still logged in, try again.',
 };
 
 const sessionEnded =
-  'Your session had already ended. If you still want your data deleted, sign in again and choose “Delete my data”.';
+  'Your session had already ended. If you still want your data deleted, log in again and choose “Delete my data”.';
 
 type Props = {
+  /** Whether to ask the listener to confirm. */
+  open: boolean;
+  /** Called when the dialog has closed. */
+  onClose: () => void;
   /** Called once the listener is signed out, with what to tell them. */
   onSignedOut: (notice: string) => void;
   remove?: () => Promise<DeletionOutcome>;
 };
 
-export function DeleteMyData({ onSignedOut, remove = deleteMyData }: Props) {
-  const [confirming, setConfirming] = useState(false);
+/** Asks for confirmation, deletes the listener's data, and says what became of it. */
+export function DeleteMyData({ open, onClose, onSignedOut, remove = deleteMyData }: Props) {
   const [deleting, setDeleting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -29,22 +33,20 @@ export function DeleteMyData({ onSignedOut, remove = deleteMyData }: Props) {
 
   // A modal dialog: it takes the focus, keeps it, and closes on Escape.
   useEffect(() => {
-    if (confirming) dialog.current?.showModal();
-  }, [confirming]);
+    if (!open) return;
 
-  function ask() {
     setProblem(null);
-    setConfirming(true);
-  }
+    dialog.current?.showModal();
+  }, [open]);
 
-  // Closing returns the focus to the button that opened the dialog; "close" then removes it.
+  // Closing returns the focus to where it was before the dialog opened; "close" then removes it.
   const close = () => dialog.current?.close();
 
   // A browser may close the dialog although "cancel" was prevented (Chrome does on a second Escape).
   // The deletion cannot be called back, so the dialog opens again until the answer is in.
   function closed() {
     if (inFlight.current) dialog.current?.showModal();
-    else setConfirming(false);
+    else onClose();
   }
 
   async function confirm() {
@@ -61,13 +63,12 @@ export function DeleteMyData({ onSignedOut, remove = deleteMyData }: Props) {
 
   return (
     <>
-      <p>
-        <button type="button" onClick={ask}>
-          Delete my data
-        </button>
-      </p>
-      {problem && <p role="alert">{problem}</p>}
-      {confirming && (
+      {problem && (
+        <p role="alert" className="message">
+          {problem}
+        </p>
+      )}
+      {open && (
         <dialog
           ref={dialog}
           aria-labelledby={title}
@@ -77,8 +78,8 @@ export function DeleteMyData({ onSignedOut, remove = deleteMyData }: Props) {
         >
           <h2 id={title}>Delete your data?</h2>
           <p id={description}>
-            TapeCraft will permanently delete your Spotify sign-in tokens, profile, cached Liked Songs, analysis
-            results and playlist records, and sign you out. Playlists already saved in your Spotify account stay
+            TapeCraft will permanently delete your Spotify login tokens, profile, cached Liked Songs, analysis
+            results and playlist records, and log you out. Playlists already saved in your Spotify account stay
             there.
           </p>
           {/* Cancel comes first, so that the dialog focuses it. */}

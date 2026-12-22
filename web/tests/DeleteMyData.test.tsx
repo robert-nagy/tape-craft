@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DeleteMyData } from '../src/features/delete-my-data/DeleteMyData';
 import { deleteMyData, type DeletionOutcome } from '../src/features/delete-my-data/deleteMyData.api';
@@ -47,19 +48,31 @@ describe('deleteMyData', () => {
   });
 });
 
+/** The page as far as the dialog needs it: something that opens it. */
+function Page(props: { remove: () => Promise<DeletionOutcome>; onSignedOut: (notice: string) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Delete my data
+      </button>
+      <DeleteMyData open={open} onClose={() => setOpen(false)} {...props} />
+    </>
+  );
+}
+
 function setUp(outcome: DeletionOutcome | Promise<DeletionOutcome> = 'deleted') {
   const remove = vi.fn(async () => outcome);
   const onSignedOut = vi.fn();
-  render(<DeleteMyData remove={remove} onSignedOut={onSignedOut} />);
+  render(<Page remove={remove} onSignedOut={onSignedOut} />);
   return { remove, onSignedOut };
 }
 
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('DeleteMyData', () => {
-  it('AC-1: offers to delete the listener’s data, and asks nothing yet', () => {
+  it('AC-1: asks and deletes nothing on its own', () => {
     const { remove } = setUp();
-    expect(screen.getByRole('button', { name: 'Delete my data' })).toBeDefined();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(remove).not.toHaveBeenCalled();
   });

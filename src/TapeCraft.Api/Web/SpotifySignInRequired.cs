@@ -22,7 +22,7 @@ public static class SpotifySignInRequired
                 await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                 context.Response.Headers.CacheControl = "no-store";
-                await context.Response.WriteAsJsonAsync(new { error = Error, message = "Sign in with Spotify again." });
+                await context.Response.WriteAsJsonAsync(new { error = Error, message = "Log in with Spotify again." });
             }
         });
 }

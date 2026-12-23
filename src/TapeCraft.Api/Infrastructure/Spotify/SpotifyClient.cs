@@ -13,6 +13,12 @@ public sealed class SpotifyClient(HttpClient http, SignInConfig config, SpotifyS
     public static readonly Uri AccountsBase = new("https://accounts.spotify.com/");
     public static readonly Uri ApiBase = new("https://api.spotify.com/");
 
+    /// <summary>The one image server that Spotify documents. The content security policy lets the page load pictures from it.</summary>
+    public const string ImageServer = "https://i.scdn.co";
+
+    /// <summary>The top bar shows pictures 34 pixels wide, on screens with up to two dots per pixel.</summary>
+    private const int SharpPictureWidth = 68;
+
     /// <summary>Only what the roadmap needs: read Liked Songs, read and save playlists (issue #3).</summary>
     public const string Scopes = "user-library-read playlist-modify-private playlist-modify-public playlist-read-private";
 
@@ -88,8 +94,19 @@ public sealed class SpotifyClient(HttpClient http, SignInConfig config, SpotifyS
             what, repeatOnServerError: true, cancellationToken);
         var answer = await SpotifyAnswer.ReadAsync<ProfileAnswer>(response, what, cancellationToken);
         if (string.IsNullOrWhiteSpace(answer.Id)) throw new SpotifyException("Spotify's profile has no user ID");
-        return new SpotifyProfile(answer.Id, string.IsNullOrWhiteSpace(answer.DisplayName) ? null : answer.DisplayName);
+        return new SpotifyProfile(answer.Id, string.IsNullOrWhiteSpace(answer.DisplayName) ? null : answer.DisplayName, PictureUrl(answer.Images));
     }
+
+    /// <summary>The smallest picture that is large enough, or any other one; null when none is on Spotify's image server.</summary>
+    private static string? PictureUrl(ProfileImage?[]? images)
+    {
+        var own = (images ?? []).OfType<ProfileImage>().Where(image => IsOnImageServer(image.Url)).ToArray();
+
+        return (own.Where(image => image.Width >= SharpPictureWidth).MinBy(image => image.Width) ?? own.FirstOrDefault())?.Url;
+    }
+
+    private static bool IsOnImageServer(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.GetLeftPart(UriPartial.Authority) == ImageServer;
 
     private Task<HttpResponseMessage> PostTokenAsync(
         Dictionary<string, string> form, string what, bool repeatOnServerError, CancellationToken cancellationToken,
@@ -106,5 +123,10 @@ public sealed class SpotifyClient(HttpClient http, SignInConfig config, SpotifyS
 
     private sealed record ProfileAnswer(
         [property: JsonPropertyName("id")] string? Id,
-        [property: JsonPropertyName("display_name")] string? DisplayName);
+        [property: JsonPropertyName("display_name")] string? DisplayName,
+        [property: JsonPropertyName("images")] ProfileImage?[]? Images);
+
+    private sealed record ProfileImage(
+        [property: JsonPropertyName("url")] string? Url,
+        [property: JsonPropertyName("width")] int? Width);
 }

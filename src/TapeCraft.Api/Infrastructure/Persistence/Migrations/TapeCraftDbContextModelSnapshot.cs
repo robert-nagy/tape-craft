@@ -68,14 +68,23 @@ namespace TapeCraft.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("name");
 
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
                     b.HasKey("UserId", "SpotifyTrackId")
                         .HasName("pk_library_sync_items");
+
+                    b.HasIndex("UserId", "Position")
+                        .HasDatabaseName("ix_library_sync_items_user_id_position");
 
                     b.ToTable("library_sync_items", null, t =>
                         {
                             t.HasCheckConstraint("ck_library_sync_items_details", "num_nulls(name, duration_ms, artist_names, album_name) IN (0, 4)");
 
                             t.HasCheckConstraint("ck_library_sync_items_duration_ms", "duration_ms >= 0");
+
+                            t.HasCheckConstraint("ck_library_sync_items_position", "position >= 0");
                         });
                 });
 
@@ -189,6 +198,10 @@ namespace TapeCraft.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("name");
 
+                    b.Property<int?>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
                     b.Property<string>("SpotifyTrackId")
                         .IsRequired()
                         .HasColumnType("text")
@@ -201,6 +214,9 @@ namespace TapeCraft.Api.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_tracks");
 
+                    b.HasIndex("UserId", "Position")
+                        .HasDatabaseName("ix_tracks_user_id_position");
+
                     b.HasIndex("UserId", "SpotifyTrackId")
                         .IsUnique()
                         .HasDatabaseName("ix_tracks_user_id_spotify_track_id");
@@ -208,6 +224,8 @@ namespace TapeCraft.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("tracks", null, t =>
                         {
                             t.HasCheckConstraint("ck_tracks_duration_ms", "duration_ms >= 0");
+
+                            t.HasCheckConstraint("ck_tracks_position", "position >= 0");
                         });
                 });
 

@@ -81,6 +81,26 @@ public sealed class LibrarySyncTests : IAsyncLifetime
         Assert.Equal(before.Where(track => track.SpotifyTrackId != "b").Select(track => track.Id), after.Take(2).Select(track => track.Id));
     }
 
+    [Fact]
+    public async Task The_library_keeps_Spotifys_order_and_takes_the_new_one_at_the_next_sync()
+    {
+        _spotify.Songs = Enumerable.Range(0, 60).Select(i => $"song-{i}").Reverse().ToArray();
+        using var browser = await SignIn();
+        var first = await Saved(Post(browser, "start", Guid.Empty));
+        var published = await Saved(Post(browser, "continue", first.Revision));
+        Assert.Equal(_spotify.Songs, await InOrder());
+
+        // One song is new, one is gone, and the others move.
+        _spotify.Songs = ["new", "song-3", .. Enumerable.Range(10, 50).Select(i => $"song-{i}")];
+        first = await Saved(Post(browser, "start", published.Revision));
+        await Saved(Post(browser, "continue", first.Revision));
+
+        Assert.Equal(_spotify.Songs, await InOrder());
+        Assert.Equal(Enumerable.Range(0, 52), (await Tracks()).Select(track => track.Position!.Value).Order());
+
+        async Task<IEnumerable<string>> InOrder() => (await Tracks()).OrderBy(track => track.Position).Select(track => track.SpotifyTrackId);
+    }
+
     private async Task<Track[]> Tracks()
     {
         await using var scope = _app.Services.CreateAsyncScope();
@@ -212,10 +232,12 @@ public sealed class LibrarySyncTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("INSERT INTO library_sync_items (user_id, spotify_track_id, name) SELECT id, 'x', 'Half a song' FROM users", "ck_library_sync_items_details")]
-    [InlineData("INSERT INTO library_sync_items (user_id, spotify_track_id, name, duration_ms, artist_names, album_name) SELECT id, 'x', 'n', -1, '{a}', 'a' FROM users", "ck_library_sync_items_duration_ms")]
+    [InlineData("INSERT INTO library_sync_items (user_id, position, spotify_track_id, name) SELECT id, 0, 'x', 'Half a song' FROM users", "ck_library_sync_items_details")]
+    [InlineData("INSERT INTO library_sync_items (user_id, position, spotify_track_id, name, duration_ms, artist_names, album_name) SELECT id, 0, 'x', 'n', -1, '{a}', 'a' FROM users", "ck_library_sync_items_duration_ms")]
+    [InlineData("INSERT INTO library_sync_items (user_id, position, spotify_track_id) SELECT id, -1, 'x' FROM users", "ck_library_sync_items_position")]
     [InlineData("UPDATE tracks SET duration_ms = -1", "ck_tracks_duration_ms")]
-    public async Task The_database_refuses_half_a_song_and_a_negative_duration(string sql, string constraint)
+    [InlineData("UPDATE tracks SET position = -1", "ck_tracks_position")]
+    public async Task The_database_refuses_half_a_song_and_negative_numbers(string sql, string constraint)
     {
         using var browser = await SignIn();
         await Saved(Post(browser, "start", Guid.Empty));

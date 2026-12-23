@@ -38,7 +38,7 @@ public sealed class FakeLibrary : ILikedSongsReader, ILibrarySyncStore
         if (SaveAnswer != SaveResult.Saved) return Task.FromResult(SaveAnswer);
 
         if (step.StartsOver) _read.Clear();
-        _read.UnionWith(step.Songs.Select(song => song.SpotifyTrackId));
+        _read.UnionWith(step.Songs.Select(song => song.Song.SpotifyTrackId));
         Saved = step.Progress;
         return Task.FromResult(SaveResult.Saved);
     }

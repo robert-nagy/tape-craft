@@ -8,6 +8,9 @@ public sealed class LibrarySyncItem
 {
     public Guid UserId { get; set; }
 
+    /// <summary>The song's place in Liked Songs, from 0.</summary>
+    public int Position { get; set; }
+
     public string SpotifyTrackId { get; set; } = "";
 
     public string? Name { get; set; }

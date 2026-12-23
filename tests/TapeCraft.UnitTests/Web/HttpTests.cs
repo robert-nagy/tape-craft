@@ -93,5 +93,8 @@ public sealed class HttpTests : IAsyncLifetime
         Assert.Equal("nosniff", Assert.Single(headers.GetValues("X-Content-Type-Options")));
         Assert.Equal("no-referrer", Assert.Single(headers.GetValues("Referrer-Policy")));
         Assert.Contains("frame-ancestors 'none'", SecurityHeaders.ContentSecurityPolicy);
+        // Profile pictures come from Spotify's image server; nothing else comes from outside.
+        Assert.Contains("img-src 'self' https://i.scdn.co;", SecurityHeaders.ContentSecurityPolicy);
+        Assert.Single(SecurityHeaders.ContentSecurityPolicy.Split(' '), part => part.StartsWith("http", StringComparison.Ordinal));
     }
 }

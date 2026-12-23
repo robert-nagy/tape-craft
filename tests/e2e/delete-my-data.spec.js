@@ -2,6 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test as base } from '@playwright/test';
+import { stubLibrary } from './library.js';
 import { freePort, startApp } from './server.js';
 
 // A signed-in listener needs a Spotify account and a database, so the browser tests answer the session and
@@ -24,38 +25,26 @@ test.use({ serviceWorkers: 'block' });
 /** Opens the page as Ada; the deletion is answered with `status`. Returns the methods the page sent for it. */
 async function openSignedIn(page, server, status = 204) {
   const deletions = [];
-  await page.route('**/api/session', (route) => route.fulfill({ json: { signedIn: true, name: 'Ada' } }));
-  await page.route('**/api/library/sync', (route) => route.fulfill({ json: {
-    phase: 'idle', stored: 0, total: null, revision: '00000000-0000-0000-0000-000000000000',
-  } }));
+  await stubLibrary(page, { total: 2 });
   await page.route('**/api/my-data', (route) => {
     deletions.push(route.request().method());
     return route.fulfill({ status });
   });
   await page.goto(server.url);
-  await expect(page.getByText('Signed in as Ada')).toBeVisible();
+  await expect(profile(page)).toBeVisible();
   return deletions;
 }
 
-const ask = (page) => page.getByRole('button', { name: 'Delete my data' });
+const profile = (page) => page.getByRole('button', { name: 'Ada', exact: true });
 
-test('a listener starts a sync and sees the committed count', async ({ page, server }) => {
-  await openSignedIn(page, server);
-  await page.route('**/api/library/sync', async (route) => {
-    if (route.request().method() === 'GET') return route.fulfill({ json: {
-      phase: 'idle', stored: 0, total: null, revision: '00000000-0000-0000-0000-000000000000',
-    } });
-    return route.fulfill({ json: {
-      phase: 'complete', stored: 2, total: 2, revision: '11111111-1111-1111-1111-111111111111',
-    } });
-  });
-  await page.getByRole('button', { name: 'Sync Liked Songs' }).click();
-  await expect(page.getByRole('status').last()).toHaveText('2 of 2');
-});
+async function ask(page) {
+  await profile(page).click();
+  await page.getByRole('menuitem', { name: 'Delete my data' }).click();
+}
 
 test('AC-1, AC-2: a signed-in listener finds the action and is told that saved playlists stay', async ({ page, server }) => {
   const deletions = await openSignedIn(page, server);
-  await ask(page).click();
+  await ask(page);
 
   const dialog = page.getByRole('dialog', { name: 'Delete your data?' });
   await expect(dialog).toBeVisible();
@@ -70,12 +59,12 @@ for (const [how, cancel] of [
 ]) {
   test(`AC-3: cancelling with ${how} deletes nothing`, async ({ page, server }) => {
     const deletions = await openSignedIn(page, server);
-    await ask(page).click();
+    await ask(page);
     await cancel(page);
 
     await expect(page.getByRole('dialog')).toBeHidden();
-    await expect(ask(page)).toBeFocused();
-    await expect(page.getByText('Signed in as Ada')).toBeVisible();
+    await expect(profile(page)).toBeFocused();
+    await expect(profile(page)).toBeVisible();
     expect(deletions).toEqual([]);
   });
 }
@@ -89,7 +78,7 @@ test('a second Escape does not close the dialog while the deletion is running', 
     await held;
     await route.fulfill({ status: 204 });
   });
-  await ask(page).click();
+  await ask(page);
   await page.getByRole('button', { name: 'Delete permanently' }).click();
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
@@ -107,23 +96,30 @@ test('a second Escape does not close the dialog while the deletion is running', 
 
 test('AC-5: a failed deletion leaves the listener signed in and says nothing was deleted', async ({ page, server }) => {
   const deletions = await openSignedIn(page, server, 500);
-  await ask(page).click();
+  await ask(page);
   await page.getByRole('button', { name: 'Delete permanently' }).click();
 
   await expect(page.getByRole('alert')).toHaveText('Nothing was deleted. Please try again.');
-  await expect(page.getByText('Signed in as Ada')).toBeVisible();
+  await expect(profile(page)).toBeVisible();
   await expect(page.getByRole('dialog')).toBeHidden();
   expect(deletions).toEqual(['DELETE']);
 });
 
-test('AC-7: after the deletion the page is signed out and offers to sign in again', async ({ page, server }) => {
+test('AC-7: after the deletion the page is signed out and offers to log in again', async ({ page, server }) => {
   const deletions = await openSignedIn(page, server);
-  await ask(page).click();
+  await ask(page);
   await page.getByRole('button', { name: 'Delete permanently' }).click();
 
-  await expect(page.getByRole('status').first()).toHaveText('Your data has been deleted.');
-  await expect(page.getByRole('link', { name: 'Sign in with Spotify' })).toBeVisible();
-  await expect(ask(page)).toBeHidden();
+  const toast = page.getByRole('status').getByText('Your data has been deleted.');
+  await expect(toast).toBeVisible();
+  // At the bottom, in the middle.
+  const [box, view] = [await page.locator('.toast').boundingBox(), page.viewportSize()];
+  expect(Math.abs(box.x + box.width / 2 - view.width / 2)).toBeLessThan(1);
+  expect(view.height - (box.y + box.height)).toBeLessThan(40);
+  await page.getByRole('button', { name: 'Close message' }).click();
+  await expect(toast).toBeHidden();
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Log in with Spotify' })).toBeVisible();
+  await expect(profile(page)).toBeHidden();
   expect(deletions).toEqual(['DELETE']);
 });
 
@@ -132,6 +128,6 @@ test('the published app deletes nothing without a session, and offers no deletio
   expect((await request.get(`${server.url}/api/my-data`)).status()).toBe(405);
 
   await page.goto(server.url);
-  await expect(page.getByRole('link', { name: 'Sign in with Spotify' })).toBeVisible();
-  await expect(ask(page)).toBeHidden();
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Log in with Spotify' })).toBeVisible();
+  await expect(profile(page)).toBeHidden();
 });

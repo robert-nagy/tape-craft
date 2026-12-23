@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DeleteMyData } from '../src/features/delete-my-data/DeleteMyData';
 import { deleteMyData, type DeletionOutcome } from '../src/features/delete-my-data/deleteMyData.api';
@@ -47,19 +48,32 @@ describe('deleteMyData', () => {
   });
 });
 
+/** The page as far as the dialog needs it: something that opens it. */
+function Page(props: { remove: () => Promise<DeletionOutcome>; onDeleted: () => void; onSignedOut: (why: string) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Delete my data
+      </button>
+      <DeleteMyData open={open} onClose={() => setOpen(false)} {...props} />
+    </>
+  );
+}
+
 function setUp(outcome: DeletionOutcome | Promise<DeletionOutcome> = 'deleted') {
   const remove = vi.fn(async () => outcome);
+  const onDeleted = vi.fn();
   const onSignedOut = vi.fn();
-  render(<DeleteMyData remove={remove} onSignedOut={onSignedOut} />);
-  return { remove, onSignedOut };
+  render(<Page remove={remove} onDeleted={onDeleted} onSignedOut={onSignedOut} />);
+  return { remove, onDeleted, onSignedOut };
 }
 
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('DeleteMyData', () => {
-  it('AC-1: offers to delete the listener’s data, and asks nothing yet', () => {
+  it('AC-1: asks and deletes nothing on its own', () => {
     const { remove } = setUp();
-    expect(screen.getByRole('button', { name: 'Delete my data' })).toBeDefined();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(remove).not.toHaveBeenCalled();
   });
@@ -95,11 +109,11 @@ describe('DeleteMyData', () => {
   });
 
   it('AC-7: signs the listener out once their data is deleted', async () => {
-    const { remove, onSignedOut } = setUp('deleted');
+    const { remove, onDeleted } = setUp('deleted');
     click('Delete my data');
     click('Delete permanently');
 
-    await waitFor(() => expect(onSignedOut).toHaveBeenCalledWith('Your data has been deleted.'));
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1));
     expect(remove).toHaveBeenCalledTimes(1);
   });
 
@@ -143,7 +157,7 @@ describe('DeleteMyData', () => {
 
   it('deletes once and stays open while deleting', async () => {
     let finish: (outcome: DeletionOutcome) => void = () => {};
-    const { remove, onSignedOut } = setUp(new Promise<DeletionOutcome>((resolve) => (finish = resolve)));
+    const { remove, onDeleted } = setUp(new Promise<DeletionOutcome>((resolve) => (finish = resolve)));
     click('Delete my data');
     click('Delete permanently');
     click('Deleting…');
@@ -154,7 +168,7 @@ describe('DeleteMyData', () => {
     expect(fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))).toBe(false);
 
     finish('deleted');
-    await waitFor(() => expect(onSignedOut).toHaveBeenCalled());
+    await waitFor(() => expect(onDeleted).toHaveBeenCalled());
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 

@@ -67,7 +67,7 @@ public sealed class SignInRequiredHttpTests
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Equal(
-            """{"error":"spotify_sign_in_required","message":"Sign in with Spotify again."}""",
+            """{"error":"spotify_sign_in_required","message":"Log in with Spotify again."}""",
             await response.Content.ReadAsStringAsync(cancel));
         Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
         Assert.True(response.Headers.Contains("Content-Security-Policy"));

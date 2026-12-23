@@ -93,13 +93,14 @@ Listeners sign in with the authorization code flow with PKCE. TapeCraft asks onl
 | --- | --- |
 | `GET /auth/spotify/sign-in` | Redirects to Spotify with a PKCE challenge and a random state, which it keeps in an encrypted 10-minute cookie |
 | `GET /auth/spotify/callback` | Refuses a missing or wrong state without calling Spotify, exchanges the code, and starts the session; redirects to `/`, `/?signin=denied` or `/?signin=failed` |
-| `GET /api/session` | `{"signedIn":false}` or `{"signedIn":true,"name":"…"}` |
+| `GET /api/session` | `{"signedIn":false}` or `{"signedIn":true,"name":"…","pictureUrl":"…"}`; `pictureUrl` can be null |
+| `DELETE /api/session` | Logs out: removes this browser's session cookie and answers 204. Saved songs are kept. Another site's page gets 403 |
 
-The session cookie `tapecraft.session` is HttpOnly, Secure and SameSite=Lax, lasts 14 days from the last visit, and holds no Spotify token. Only routes under `/api` see the session. Each such request checks that the listener still exists; if not, the session is refused and the cookie removed. If the database cannot be reached for the check, the request answers 503, the cookie is kept, and the page says it cannot check the sign-in. Access and refresh tokens are stored in the `tokens` table, encrypted with ASP.NET Core Data Protection. Browsers accept Secure cookies over plain HTTP only on `localhost` and `127.0.0.1`, so a deployed app needs HTTPS.
+The session cookie `tapecraft.session` is HttpOnly, Secure and SameSite=Lax, lasts 14 days from the last visit, and holds no Spotify token. It also holds the link to the listener's profile picture, which is stored nowhere else; only links to Spotify's image server `https://i.scdn.co` are kept, the one outside address the content security policy allows. Logging out ends the session in that browser only: a copy of the cookie would work until it expires. Only routes under `/api` see the session. Each such request checks that the listener still exists; if not, the session is refused and the cookie removed. If the database cannot be reached for the check, the request answers 503, the cookie is kept, and the page says it cannot check the login. Access and refresh tokens are stored in the `tokens` table, encrypted with ASP.NET Core Data Protection. Browsers accept Secure cookies over plain HTTP only on `localhost` and `127.0.0.1`, so a deployed app needs HTTPS.
 
 ### Delete my data
 
-A signed-in listener can choose "Delete my data" and confirm it. `DELETE /api/my-data` then removes their profile, Spotify tokens, cached library, analysis and playlist records in one database transaction, and signs them out. Every copy of their old session stops working. Nothing is sent to Spotify, so playlists saved to their account stay there. The listener can remove the app's access to their account in their Spotify account settings. Database backups still hold the data until they expire.
+A listener can choose "Delete my data" in the menu under their name and confirm it. `DELETE /api/my-data` then removes their profile, Spotify tokens, cached library, analysis and playlist records in one database transaction, and signs them out. Every copy of their old session stops working. Nothing is sent to Spotify, so playlists saved to their account stay there. The listener can remove the app's access to their account in their Spotify account settings. Database backups still hold the data until they expire.
 
 | Answer | Meaning |
 | --- | --- |
@@ -112,7 +113,7 @@ A new table that holds anything about a listener must reference `users`, directl
 
 ### Sync Liked Songs
 
-`GET /api/library/sync` tells how far the sync got: `{"phase":"partial","stored":100,"total":120,"revision":"…"}`, where `phase` is `idle`, `partial`, `restartRequired` or `complete`. `POST /api/library/sync` with `{"action":"start","revision":"…"}` or `"continue"` reads one page of 50 songs from Spotify, saves it and answers with the new progress. The page repeats that until the library is complete.
+`GET /api/library/sync` tells how far the sync got: `{"phase":"partial","stored":100,"total":120,"revision":"…"}`, where `phase` is `idle`, `partial`, `restartRequired` or `complete`. `POST /api/library/sync` with `{"action":"start","revision":"…"}` or `"continue"` reads one page of 50 songs from Spotify, saves it and answers with the new progress. The page repeats that until the library is complete or the listener presses "Stop".
 
 An error answer is a [problem details](https://www.rfc-editor.org/rfc/rfc9457) object with a `code`:
 
@@ -128,6 +129,12 @@ An error answer is a [problem details](https://www.rfc-editor.org/rfc/rfc9457) o
 | 502 | `spotify_failed`, `spotify_page_unusable` | Spotify did not answer, or sent an incomplete page |
 | 502 | `track_unsupported`, `library_too_large` | A track has no Spotify ID, or there are more than 10,000 songs |
 | 503 | `storage_unavailable` | The database cannot be reached; every route under `/api` answers this |
+
+### List saved songs
+
+`GET /api/library/songs?offset=0&limit=50` answers `{"total":120,"songs":[{"spotifyTrackId":"…","name":"…","artistNames":["…"],"albumName":"…","durationMs":187000}]}`, in the order of Liked Songs, newest like first. It asks Spotify nothing. `offset` is at least 0 and `limit` is 1 to 50; anything else answers 400 with the fields at fault. While a sync is unfinished, the list holds the songs it has read so far; the earlier library stays saved until the sync is complete. Libraries synced before TapeCraft kept the order get it at their next sync.
+
+Spotify's [design guidelines](https://developer.spotify.com/documentation/design) require its logo and a link to Spotify wherever its song details show. `web/public/spotify-logo-black.svg` is the unchanged file from that page.
 
 ### Calls to Spotify
 
@@ -150,9 +157,9 @@ Each attempt has 10 seconds; a network failure or timeout is reported at once. S
 
 | Command | Runs | Needs |
 | --- | --- | --- |
-| `npm test` | frontend tests (Vitest), then backend unit and architecture tests (xUnit), including sign-in and the Spotify client against a fake Spotify, deletion, and the library sync against a fake database | |
-| `npm run test:integration` | migrations, health check, shutdown, stored sign-ins, token encryption and refresh, the library sync, resuming a stand-in read, data deletion, and the container image, against a throwaway PostgreSQL | Docker |
-| `npm run test:e2e` | landing page, installability, offline page, the sign-in redirect and errors, the "Delete my data" dialog and starting a sync in Chromium, against the published app (Spotify's page, and the signed-in answers, are stubbed) | the .NET SDK, and `npx playwright install chromium` once |
+| `npm test` | frontend tests (Vitest), then backend unit and architecture tests (xUnit), including sign-in and the Spotify client against a fake Spotify, deletion, the library sync and the song list against a fake database | |
+| `npm run test:integration` | migrations, health check, shutdown, stored sign-ins, token encryption and refresh, the library sync, the song list, resuming a stand-in read, data deletion, and the container image, against a throwaway PostgreSQL | Docker |
+| `npm run test:e2e` | landing page, installability, offline page, the sign-in redirect and errors, the "Delete my data" dialog, syncing, stopping and resuming, a list of 10,000 songs, reduced motion, phone width and logging out in Chromium, against the published app (Spotify's page, and the signed-in answers, are stubbed) | the .NET SDK, and `npx playwright install chromium` once |
 
 ### Container
 
@@ -235,4 +242,4 @@ _Generated by `sentinel setup` from `.sentinel/domain.json`._
 
 ## Syncing Liked Songs
 
-After signing in, choose **Sync Liked Songs**. TapeCraft reads saved tracks in pages of 50 and reports the number committed after each page. If the page closes during a sync, reopen it and choose **Resume sync**. Choose **Start over** if you changed your likes while the sync was paused. A completed sync can be run again to add new likes and remove unliked tracks. The app stores only the track ID, name, duration, artist names and album name. A Spotify rate limit or unavailable service pauses the sync and leaves the last committed progress available.
+After logging in, choose **Sync Liked Songs**. TapeCraft reads your songs in pages of 50. A pencil winds the tape while they arrive, and each saved page joins the list. **Stop** lets the page being read be saved and asks for no more; **Resume** goes on from there, also after closing the page. Choose **Start over** if you changed your likes in the meantime. **Sync again** adds new likes and removes unliked songs. The app stores only the track ID, name, duration, artist names, album name and place in Liked Songs. A Spotify rate limit or unavailable service stops the sync and keeps what was saved.

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { sessionEnded } from '../../problem';
 import { fetchSyncStatus, syncPage, type SyncAction, type SyncProblem, type SyncStatus } from './librarySync.api';
 
 const unavailable = 'Library status is unavailable. Reload the page to try again.';
-const sessionEnded = 'Sign in with Spotify again.';
 
 const problems: Record<SyncProblem, string | null> = {
   busy: 'Your library is already being synced, perhaps in another tab. Try again in a moment.',
@@ -18,20 +18,34 @@ const problems: Record<SyncProblem, string | null> = {
   unclear: 'Sync stopped without a clear answer. This now shows what was saved.',
 };
 
-type Props = {
-  /** Called when the session has ended, with what to tell the listener. */
-  onSignedOut: (notice: string) => void;
-  load?: typeof fetchSyncStatus;
+/** The requests a sync makes; tests replace them. */
+export type SyncRequests = {
+  load?: () => ReturnType<typeof fetchSyncStatus>;
   sync?: (action: SyncAction, revision: string) => ReturnType<typeof syncPage>;
 };
 
-export function LibrarySync({ onSignedOut, load = fetchSyncStatus, sync = syncPage }: Props) {
+type Options = SyncRequests & {
+  /** Called when the session has ended, with what to tell the listener. */
+  onSignedOut: (notice: string) => void;
+};
+
+export type LibrarySync = ReturnType<typeof useLibrarySync>;
+
+/** Syncs the library page by page while the listener lets it run, and knows how far it got. */
+export function useLibrarySync({ onSignedOut, load = fetchSyncStatus, sync = syncPage }: Options) {
   // Null while the progress is unknown; nothing can be started from it then.
   const [status, setStatus] = useState<SyncStatus | null>(null);
-  const [syncing, setSyncing] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [stopping, setStopping] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [waitSeconds, setWaitSeconds] = useState<number | null>(null);
+  // Counts how often the saved songs may have become others, so that a list of them can begin anew.
+  const [reading, setReading] = useState(0);
+  // The revision that the songs shown now belong to; null when they are gone.
+  const shown = useRef<string | null>(null);
   const mounted = useRef(true);
+  // A ref, so that the loop sees the wish while it waits for a page.
+  const stopWanted = useRef(false);
 
   useEffect(() => {
     mounted.current = true;
@@ -60,18 +74,23 @@ export function LibrarySync({ onSignedOut, load = fetchSyncStatus, sync = syncPa
       return;
     }
 
+    const revision = answer.kind === 'status' ? answer.status.revision : null;
+    if (revision !== shown.current) setReading((count) => count + 1);
+    shown.current = revision;
     setStatus(answer.kind === 'status' ? answer.status : null);
     setProblem(answer.kind === 'status' ? why : unavailable);
   }
 
   async function run(action: SyncAction, from: SyncStatus) {
-    setSyncing(true);
+    stopWanted.current = false;
+    setStopping(false);
+    setRunning(true);
     setProblem(null);
     await syncPages(action, from);
-    if (mounted.current) setSyncing(false);
+    if (mounted.current) setRunning(false);
   }
 
-  /** Asks for one page after the other until the library is complete or a page is not saved. */
+  /** Asks for one page after the other until the library is complete, a page is not saved, or a stop is wanted. */
   async function syncPages(action: SyncAction, from: SyncStatus) {
     let current = from;
     let next = action;
@@ -98,38 +117,38 @@ export function LibrarySync({ onSignedOut, load = fetchSyncStatus, sync = syncPa
       }
 
       current = answer.status;
+      shown.current = current.revision;
       next = 'continue';
       setStatus(current);
-      if (current.phase === 'complete') return;
+      if (current.phase === 'complete' || stopWanted.current) return;
     }
   }
 
-  const limited = waitSeconds === null ? null : `Spotify is limiting requests. Try again in ${duration(waitSeconds)}.`;
-  const alert = problem ?? limited;
-  const disabled = syncing || waitSeconds !== null;
-  const unfinished = status?.phase === 'partial' || status?.phase === 'restartRequired';
+  const waiting = waitSeconds !== null;
 
-  return (
-    <section aria-label="Liked Songs sync">
-      <h2>Liked Songs</h2>
-      <div role="status">{status && (status.total === null ? 'Ready to sync' : `${status.stored} of ${status.total}`)}</div>
-      {alert && <p role="alert">{alert}</p>}
-      {status?.phase === 'partial' && (
-        <p>A paused sync can resume where it stopped. Start over if you changed your likes while it was paused.</p>
-      )}
-      {status?.phase === 'restartRequired' && <p>The library changed during sync. Start over to read it again.</p>}
-      {status?.phase === 'partial' && (
-        <button type="button" disabled={disabled} onClick={() => void run('continue', status)}>
-          Resume sync
-        </button>
-      )}
-      {status && (
-        <button type="button" disabled={disabled} onClick={() => void run('start', status)}>
-          {unfinished ? 'Start over' : 'Sync Liked Songs'}
-        </button>
-      )}
-    </section>
-  );
+  function start() {
+    if (!status || waiting) return;
+
+    // The tape is wound back at once; if the first page fails, the reloaded progress brings the songs back.
+    setReading((count) => count + 1);
+    shown.current = null;
+    setStatus({ ...status, phase: 'partial', stored: 0, total: null });
+    void run('start', status);
+  }
+
+  function resume() {
+    if (status && !waiting) void run('continue', status);
+  }
+
+  /** Lets the page being read be saved, and asks for no further one. */
+  function stop() {
+    stopWanted.current = true;
+    setStopping(true);
+  }
+
+  const limited = waitSeconds === null ? null : `Spotify is limiting requests. Try again in ${duration(waitSeconds)}.`;
+
+  return { status, running, stopping, waiting, message: problem ?? limited, reading, start, resume, stop };
 }
 
 function duration(seconds: number): string {

@@ -8,15 +8,17 @@ using TapeCraft.Api.Infrastructure.Spotify;
 using TapeCraft.UnitTests.DeleteMyData;
 using TapeCraft.UnitTests.SignIn;
 using TapeCraft.DomainLogic.DeleteMyData;
+using TapeCraft.DomainLogic.LibrarySongs;
 using TapeCraft.DomainLogic.LibrarySync;
 using TapeCraft.DomainLogic.SignIn;
+using TapeCraft.UnitTests.LibrarySongs;
 using TapeCraft.UnitTests.LibrarySync;
 
 namespace TapeCraft.UnitTests.Web;
 
 /// <summary>
 /// The real app in memory, with the database replaced by <see cref="Probe"/>, <see cref="Store"/>,
-/// <see cref="Accounts"/> and <see cref="Library"/>, and Spotify by <see cref="Spotify"/> and <see cref="Library"/>.
+/// <see cref="Accounts"/>, <see cref="Library"/> and <see cref="Songs"/>, and Spotify by <see cref="Spotify"/> and <see cref="Library"/>.
 /// </summary>
 public sealed class AppFactory : WebApplicationFactory<Program>
 {
@@ -29,6 +31,8 @@ public sealed class AppFactory : WebApplicationFactory<Program>
     public FakeAccounts Accounts { get; } = new();
 
     public FakeLibrary Library { get; } = new();
+
+    public FakeSongs Songs { get; } = new();
 
     public FakeSpotify Spotify => Services.GetRequiredService<FakeSpotify>();
 
@@ -47,6 +51,7 @@ public sealed class AppFactory : WebApplicationFactory<Program>
             services.AddSingleton<IListenerLookup>(Accounts);
             services.AddSingleton<IDataDeletionStore>(Accounts);
             services.AddSingleton<ILibrarySyncStore>(Library);
+            services.AddSingleton<ILibrarySongsStore>(Songs);
             services.AddSingleton<ILikedSongsReader>(Library);
             services.AddSingleton(provider => new FakeSpotify(provider.GetRequiredService<SignInConfig>()));
             services.AddSingleton<ISpotify>(provider => provider.GetRequiredService<FakeSpotify>());

@@ -85,7 +85,7 @@ describe('service worker', () => {
     stores.set('someone-else', new Map());
     await lifecycle('install');
     await lifecycle('activate');
-    expect([...stores.keys()]).toEqual(['someone-else', 'tape-craft-offline-v2']);
+    expect([...stores.keys()]).toEqual(['someone-else', 'tape-craft-offline-v3']);
     expect(self.clients.claim).toHaveBeenCalled();
   });
 

@@ -57,7 +57,7 @@ public sealed class SignInHttpTests : IAsyncLifetime
         return (await response.Content.ReadFromJsonAsync<SessionAnswer>(Cancel))!;
     }
 
-    private sealed record SessionAnswer(bool SignedIn, string? Name);
+    private sealed record SessionAnswer(bool SignedIn, string? Name, string? PictureUrl = null);
 
     private static void AssertSecureCookie(SetCookieHeaderValue cookie)
     {
@@ -232,6 +232,52 @@ public sealed class SignInHttpTests : IAsyncLifetime
         Assert.Contains(
             "Spotify sign-in failed: SpotifyException: Spotify could not be reached for the token request (IOException: certificate expired)",
             warnings.Messages);
+    }
+
+    [Fact]
+    public async Task Shows_the_profile_picture_without_storing_it()
+    {
+        _app.Spotify.Profile = new("ada-spotify-id", "Ada", "https://i.scdn.co/image/ada");
+        var (query, _) = await StartSignIn();
+        var response = await Callback($"code=the-code&state={query["state"]}");
+
+        Assert.Equal(new SessionAnswer(true, "Ada", "https://i.scdn.co/image/ada"), await Session());
+        // Only the encrypted cookie holds it.
+        Assert.DoesNotContain("scdn", Assert.Single(Cookies(response), cookie => cookie.Name == "tapecraft.session").Value.ToString());
+        Assert.DoesNotContain(typeof(TapeCraft.Domain.User).GetProperties(), property => property.Name.Contains("Picture"));
+    }
+
+    [Fact]
+    public async Task Logging_out_ends_the_session_and_keeps_the_listeners_data()
+    {
+        var (query, _) = await StartSignIn();
+        await Callback($"code=the-code&state={query["state"]}");
+
+        var response = await _client.DeleteAsync("/api/session", Cancel);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Contains("no-store", response.Headers.CacheControl?.ToString());
+        var cookie = Assert.Single(Cookies(response), cookie => cookie.Name == "tapecraft.session");
+        Assert.True(cookie.Expires < DateTimeOffset.UtcNow, "the session cookie is not deleted");
+        Assert.Equal(new SessionAnswer(false, null), await Session());
+        Assert.Empty(_app.Accounts.Deletions);
+
+        // Logging out twice, as from two tabs, is no error.
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.DeleteAsync("/api/session", Cancel)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("Sec-Fetch-Site", "cross-site")]
+    [InlineData("Origin", "https://evil.example")]
+    public async Task Only_the_apps_own_page_can_log_out(string header, string value)
+    {
+        var (query, _) = await StartSignIn();
+        await Callback($"code=the-code&state={query["state"]}");
+        using var request = new HttpRequestMessage(HttpMethod.Delete, "/api/session");
+        request.Headers.Add(header, value);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendAsync(request, Cancel)).StatusCode);
+        Assert.True((await Session()).SignedIn);
     }
 
     [Fact]

@@ -8,4 +8,5 @@ public sealed record SpotifyGrant(string AccessToken, string RefreshToken, int E
 }
 
 /// <summary>Who the listener is on Spotify.</summary>
-public sealed record SpotifyProfile(string Id, string? DisplayName);
+/// <param name="PictureUrl">A picture on Spotify's image server, or null when there is none.</param>
+public sealed record SpotifyProfile(string Id, string? DisplayName, string? PictureUrl = null);
